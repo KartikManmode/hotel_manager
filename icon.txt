@@ -1,0 +1,9 @@
+This is a placeholder for the application icon.
+
+To add a proper icon:
+1. Create a 512x512 PNG image for your hotel logo
+2. Name it "icon.png"
+3. Place it in the lotus-lake-hotel folder
+4. The build process will automatically use it
+
+For now, the application will use the default Electron icon.

@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LOTUS LAKE Hotel Manager</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Top Navigation Bar -->
+    <nav class="top-nav">
+      <div class="nav-brand">
+        <h1>🏨 LOTUS LAKE Hotel Manager</h1>
+        <span class="nav-date" id="currentDate"></span>
+      </div>
+      <div class="nav-stats" id="dashboardStats">
+        <div class="stat-item">
+          <span class="stat-label">Occupancy</span>
+          <span class="stat-value" id="occupancyRate">-</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Arrivals</span>
+          <span class="stat-value" id="arrivalsCount">-</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Departures</span>
+          <span class="stat-value" id="departuresCount">-</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Need Service</span>
+          <span class="stat-value" id="needsServiceCount">-</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Blocked</span>
+          <span class="stat-value" id="blockedCount">-</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Available</span>
+          <span class="stat-value" id="availableCount">-</span>
+        </div>
+      </div>
+    </nav>
+
+    <div class="main-layout">
+      <!-- Sidebar -->
+      <aside class="sidebar">
+        <div class="menu-section">
+          <h3>Quick Actions</h3>
+          <button class="menu-btn active" data-view="dashboard">
+            <span>🏠</span> Dashboard
+          </button>
+          <button class="menu-btn" data-view="checkin">
+            <span>➕</span> New Check-in
+          </button>
+          <button class="menu-btn" data-view="checkout">
+            <span>➖</span> Check-out
+          </button>
+          <button class="menu-btn" data-view="charges">
+            <span>💰</span> Add Charges
+          </button>
+          <button class="menu-btn" data-view="block">
+            <span>🚫</span> Block Room
+          </button>
+          <button class="menu-btn" data-view="service">
+            <span>🧹</span> Service Tracking
+          </button>
+          <button class="menu-btn" data-view="guests">
+            <span>👥</span> Guest Database
+          </button>
+          <button class="menu-btn" data-view="analytics">
+            <span>📊</span> Analytics
+          </button>
+          <button class="menu-btn" data-view="settings">
+            <span>⚙️</span> Settings
+          </button>
+        </div>
+      </aside>
+
+      <!-- Main Content Area -->
+      <main class="content-area">
+        <!-- Dashboard View -->
+        <div id="dashboardView" class="view active">
+          <div class="view-header">
+            <h2>Room Status Board</h2>
+            <button class="btn-refresh" onclick="app.refreshDashboard()">🔄 Refresh</button>
+          </div>
+          
+          <div class="room-grid" id="roomGrid">
+            <!-- Room cards will be inserted here -->
+          </div>
+
+          <div class="room-legend">
+            <span class="legend-item"><span class="status-badge available">●</span> Available</span>
+            <span class="legend-item"><span class="status-badge occupied">●</span> Occupied</span>
+            <span class="legend-item"><span class="status-badge needs_service">●</span> Needs Service</span>
+            <span class="legend-item"><span class="status-badge under_cleaning">●</span> Under Cleaning</span>
+            <span class="legend-item"><span class="status-badge blocked">●</span> Blocked</span>
+          </div>
+        </div>
+
+        <!-- Check-in View -->
+        <div id="checkinView" class="view">
+          <div class="view-header">
+            <h2>New Check-in</h2>
+          </div>
+          
+          <form id="checkinForm" class="form-card">
+            <div class="form-row">
+              <div class="form-group">
+                <label>Room Number *</label>
+                <select id="checkinRoom" required>
+                  <option value="">Select Room</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Number of Guests</label>
+                <input type="number" id="numberOfGuests" value="1" min="1" max="4">
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Guest Name *</label>
+                <input type="text" id="guestName" required>
+              </div>
+              <div class="form-group">
+                <label>Contact Number *</label>
+                <input type="tel" id="contactNumber" required>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>ID Proof Type</label>
+                <select id="idProofType">
+                  <option value="Aadhar">Aadhar Card</option>
+                  <option value="Passport">Passport</option>
+                  <option value="Driving License">Driving License</option>
+                  <option value="Voter ID">Voter ID</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>ID Number</label>
+                <input type="text" id="idNumber">
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Check-in Date & Time *</label>
+                <input type="datetime-local" id="checkinDatetime" required>
+              </div>
+              <div class="form-group">
+                <label>Expected Check-out Date *</label>
+                <input type="date" id="expectedCheckout" required>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Room Rate (per night) *</label>
+                <input type="number" id="roomRate" value="2000" required>
+              </div>
+              <div class="form-group">
+                <label>Booking Source</label>
+                <select id="bookingSource">
+                  <option value="walk-in">Walk-in</option>
+                  <option value="phone">Phone</option>
+                  <option value="online">Online</option>
+                  <option value="referral">Referral</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Special Notes</label>
+              <textarea id="specialNotes" rows="3"></textarea>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn-primary">Save Check-in</button>
+              <button type="button" class="btn-secondary" onclick="app.clearForm('checkinForm')">Clear</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Checkout View -->
+        <div id="checkoutView" class="view">
+          <div class="view-header">
+            <h2>Check-out</h2>
+          </div>
+
+          <div class="form-card">
+            <div class="form-group">
+              <label>Select Room *</label>
+              <select id="checkoutRoomSelect" onchange="app.loadCheckoutDetails()">
+                <option value="">Select an occupied room</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="checkoutDetails" style="display: none;">
+            <div class="card guest-info-card">
+              <h3>Guest Information</h3>
+              <div id="checkoutGuestInfo"></div>
+            </div>
+
+            <div class="card">
+              <h3>Billing Summary</h3>
+              <div id="checkoutBilling"></div>
+            </div>
+
+            <form id="checkoutForm" class="form-card">
+              <input type="hidden" id="checkoutBookingId">
+              <input type="hidden" id="checkoutRoomNumber">
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label>Check-out Date & Time *</label>
+                  <input type="datetime-local" id="checkoutDatetime" required>
+                </div>
+                <div class="form-group">
+                  <label>Payment Status *</label>
+                  <select id="paymentStatus" required>
+                    <option value="paid">Paid</option>
+                    <option value="pending">Pending</option>
+                    <option value="partial">Partial</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label>Payment Method</label>
+                  <select id="paymentMethod">
+                    <option value="cash">Cash</option>
+                    <option value="card">Card</option>
+                    <option value="upi">UPI</option>
+                    <option value="bank_transfer">Bank Transfer</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Payment Notes</label>
+                <textarea id="paymentNotes" rows="3"></textarea>
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn-primary">Complete Check-out</button>
+                <button type="button" class="btn-secondary" onclick="app.printBill()">🖨️ Print Bill</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Add Charges View -->
+        <div id="chargesView" class="view">
+          <div class="view-header">
+            <h2>Add Charges</h2>
+          </div>
+
+          <form id="chargesForm" class="form-card">
+            <div class="form-group">
+              <label>Room Number *</label>
+              <select id="chargesRoom" required onchange="app.loadGuestForCharges()">
+                <option value="">Select an occupied room</option>
+              </select>
+            </div>
+
+            <div id="chargesGuestInfo" class="info-box" style="display: none;"></div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Charge Category *</label>
+                <select id="chargeCategory" required>
+                  <option value="Food & Beverage">Food & Beverage</option>
+                  <option value="Laundry">Laundry</option>
+                  <option value="Extra Bed">Extra Bed</option>
+                  <option value="Minibar">Minibar</option>
+                  <option value="Phone Calls">Phone Calls</option>
+                  <option value="Transportation">Transportation</option>
+                  <option value="Other Services">Other Services</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Amount (₹) *</label>
+                <input type="number" id="chargeAmount" min="0" step="0.01" required>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Description</label>
+              <input type="text" id="chargeDescription" placeholder="E.g., 2x Breakfast, Room service">
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn-primary">Add Charge</button>
+              <button type="button" class="btn-secondary" onclick="app.clearForm('chargesForm')">Clear</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Block Room View -->
+        <div id="blockView" class="view">
+          <div class="view-header">
+            <h2>Block / Unblock Room</h2>
+          </div>
+
+          <div class="tab-container">
+            <button class="tab-btn active" onclick="app.switchTab('blockRoom')">Block Room</button>
+            <button class="tab-btn" onclick="app.switchTab('blockedList')">Blocked Rooms</button>
+          </div>
+
+          <div id="blockRoom" class="tab-content active">
+            <form id="blockForm" class="form-card">
+              <div class="form-group">
+                <label>Room Number *</label>
+                <select id="blockRoomNumber" required>
+                  <option value="">Select Room</option>
+                </select>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label>Block Start Date *</label>
+                  <input type="date" id="blockStartDate" required>
+                </div>
+                <div class="form-group">
+                  <label>Block End Date *</label>
+                  <input type="date" id="blockEndDate" required>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Reason *</label>
+                <select id="blockReason" required>
+                  <option value="Maintenance">Maintenance</option>
+                  <option value="Renovation">Renovation</option>
+                  <option value="Reserved for VIP">Reserved for VIP</option>
+                  <option value="Deep Cleaning">Deep Cleaning</option>
+                  <option value="Out of Order">Out of Order</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label>Additional Notes</label>
+                <textarea id="blockNotes" rows="3"></textarea>
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn-primary">Block Room</button>
+                <button type="button" class="btn-secondary" onclick="app.clearForm('blockForm')">Clear</button>
+              </div>
+            </form>
+          </div>
+
+          <div id="blockedList" class="tab-content">
+            <div id="blockedRoomsList"></div>
+          </div>
+        </div>
+
+        <!-- Service Tracking View -->
+        <div id="serviceView" class="view">
+          <div class="view-header">
+            <h2>Housekeeping Board</h2>
+            <button class="btn-refresh" onclick="app.loadServiceQueue()">🔄 Refresh</button>
+          </div>
+
+          <div id="serviceQueue"></div>
+        </div>
+
+        <!-- Guests View -->
+        <div id="guestsView" class="view">
+          <div class="view-header">
+            <h2>Guest Database</h2>
+            <div class="search-box">
+              <input type="text" id="guestSearch" placeholder="Search by name or phone...">
+              <button onclick="app.searchGuests()">🔍 Search</button>
+            </div>
+          </div>
+
+          <div id="guestsList"></div>
+        </div>
+
+        <!-- Analytics View -->
+        <div id="analyticsView" class="view">
+          <div class="view-header">
+            <h2>Analytics & Reports</h2>
+          </div>
+
+          <div class="tab-container">
+            <button class="tab-btn active" onclick="app.switchAnalyticsTab('occupancy')">Occupancy</button>
+            <button class="tab-btn" onclick="app.switchAnalyticsTab('revenue')">Revenue</button>
+            <button class="tab-btn" onclick="app.switchAnalyticsTab('guest')">Guest Insights</button>
+            <button class="tab-btn" onclick="app.switchAnalyticsTab('room')">Room Performance</button>
+            <button class="tab-btn" onclick="app.switchAnalyticsTab('housekeeping')">Housekeeping</button>
+          </div>
+
+          <div id="occupancyAnalytics" class="tab-content active analytics-content">
+            <div class="analytics-controls">
+              <label>Period:</label>
+              <select id="occupancyPeriod" onchange="app.loadOccupancyAnalytics()">
+                <option value="7">Last 7 days</option>
+                <option value="30" selected>Last 30 days</option>
+                <option value="90">Last 90 days</option>
+              </select>
+            </div>
+            <div id="occupancyData"></div>
+          </div>
+
+          <div id="revenueAnalytics" class="tab-content analytics-content">
+            <div class="analytics-controls">
+              <label>Month:</label>
+              <select id="revenueMonth"></select>
+              <select id="revenueYear"></select>
+              <button onclick="app.loadRevenueAnalytics()">Load</button>
+            </div>
+            <div id="revenueData"></div>
+          </div>
+
+          <div id="guestAnalytics" class="tab-content analytics-content">
+            <div class="analytics-controls">
+              <label>Month:</label>
+              <select id="guestMonth"></select>
+              <select id="guestYear"></select>
+              <button onclick="app.loadGuestAnalytics()">Load</button>
+            </div>
+            <div id="guestData"></div>
+          </div>
+
+          <div id="roomAnalytics" class="tab-content analytics-content">
+            <div class="analytics-controls">
+              <label>Month:</label>
+              <select id="roomMonth"></select>
+              <select id="roomYear"></select>
+              <button onclick="app.loadRoomPerformance()">Load</button>
+            </div>
+            <div id="roomData"></div>
+          </div>
+
+          <div id="housekeepingAnalytics" class="tab-content analytics-content">
+            <div class="analytics-controls">
+              <label>Month:</label>
+              <select id="housekeepingMonth"></select>
+              <select id="housekeepingYear"></select>
+              <button onclick="app.loadHousekeepingMetrics()">Load</button>
+            </div>
+            <div id="housekeepingData"></div>
+          </div>
+        </div>
+
+        <!-- Settings View -->
+        <div id="settingsView" class="view">
+          <div class="view-header">
+            <h2>Settings & Data Management</h2>
+          </div>
+
+          <div class="settings-section">
+            <h3>Backup & Export</h3>
+            <div class="form-card">
+              <div class="form-group">
+                <label>Create Backup</label>
+                <button class="btn-primary" onclick="app.createBackup()">💾 Backup Database</button>
+                <p class="help-text">Last backup: <span id="lastBackup">Never</span></p>
+              </div>
+
+              <div class="form-group">
+                <label>Export Data</label>
+                <div class="button-group">
+                  <button class="btn-secondary" onclick="app.exportData('guests')">Export Guests</button>
+                  <button class="btn-secondary" onclick="app.exportData('bookings')">Export Bookings</button>
+                  <button class="btn-secondary" onclick="app.exportData('revenue')">Export Revenue</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <h3>About</h3>
+            <div class="form-card">
+              <p><strong>LOTUS LAKE Hotel Manager</strong></p>
+              <p>Version 1.0.0</p>
+              <p>Rooms: 101 - 110 (10 rooms)</p>
+              <p>© 2026 LOTUS LAKE Hotel</p>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- Right Sidebar - Today's Activity -->
+      <aside class="right-sidebar">
+        <div class="activity-panel">
+          <h3>Today's Overview</h3>
+          
+          <div class="activity-section">
+            <h4>Expected Departures</h4>
+            <div id="todayDepartures" class="activity-list">
+              <p class="empty-state">No departures today</p>
+            </div>
+          </div>
+
+          <div class="activity-section">
+            <h4>Expected Arrivals</h4>
+            <div id="todayArrivals" class="activity-list">
+              <p class="empty-state">No arrivals today</p>
+            </div>
+          </div>
+
+          <div class="activity-section">
+            <h4>Alerts</h4>
+            <div id="alerts" class="activity-list">
+              <p class="empty-state">No alerts</p>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Modal for Room Details -->
+  <div id="roomModal" class="modal">
+    <div class="modal-content">
+      <span class="close" onclick="app.closeModal()">&times;</span>
+      <div id="roomModalContent"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

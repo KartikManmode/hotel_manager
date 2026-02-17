@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.db
+*.db-backup
+backups/
+.DS_Store
+package-lock.json
