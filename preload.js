@@ -3,46 +3,66 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('hotelAPI', {
   // Dashboard
   getDashboardStats: () => ipcRenderer.invoke('get-dashboard-stats'),
-  
+  getTodaysActivity: () => ipcRenderer.invoke('get-todays-activity'),
+
   // Rooms
   getAllRooms: () => ipcRenderer.invoke('get-all-rooms'),
-  getRoomDetails: (roomNumber) => ipcRenderer.invoke('get-room-details', roomNumber),
-  updateRoomStatus: (roomNumber, status) => ipcRenderer.invoke('update-room-status', roomNumber, status),
-  
-  // Bookings
-  createBooking: (bookingData) => ipcRenderer.invoke('create-booking', bookingData),
-  getActiveBookings: () => ipcRenderer.invoke('get-active-bookings'),
-  getBookingByRoom: (roomNumber) => ipcRenderer.invoke('get-booking-by-room', roomNumber),
-  checkoutBooking: (checkoutData) => ipcRenderer.invoke('checkout-booking', checkoutData),
-  getTodaysActivity: () => ipcRenderer.invoke('get-todays-activity'),
-  
+  getRoomDetails: (n) => ipcRenderer.invoke('get-room-details', n),
+  updateRoomStatus: (n, s) => ipcRenderer.invoke('update-room-status', n, s),
+  getAvailableRoomsForDates: (ci, co) => ipcRenderer.invoke('get-available-rooms-for-dates', ci, co),
+
+  // Bookings / Reservations
+  createReservation: (d) => ipcRenderer.invoke('create-reservation', d),
+  checkinFromReservation: (id) => ipcRenderer.invoke('checkin-from-reservation', id),
+  createWalkinCheckin: (d) => ipcRenderer.invoke('create-walkin-checkin', d),
+  getTodaysArrivals: () => ipcRenderer.invoke('get-todays-arrivals'),
+  getUpcomingReservations: (days) => ipcRenderer.invoke('get-upcoming-reservations', days),
+  getCalendarData: (start, end) => ipcRenderer.invoke('get-calendar-data', start, end),
+  cancelReservation: (id) => ipcRenderer.invoke('cancel-reservation', id),
+  getBookingByRoom: (n) => ipcRenderer.invoke('get-booking-by-room', n),
+  checkoutBooking: (d) => ipcRenderer.invoke('checkout-booking', d),
+
+  // MMT
+  importMMTBooking: (d) => ipcRenderer.invoke('import-mmt-booking', d),
+  updateMMTSyncLog: () => ipcRenderer.invoke('update-mmt-sync-log'),
+  getMMTBookings: () => ipcRenderer.invoke('get-mmt-bookings'),
+
   // Charges
-  addCharge: (chargeData) => ipcRenderer.invoke('add-charge', chargeData),
-  getBookingCharges: (bookingId) => ipcRenderer.invoke('get-booking-charges', bookingId),
-  
-  // Room Blocks
-  blockRoom: (blockData) => ipcRenderer.invoke('block-room', blockData),
-  unblockRoom: (roomNumber) => ipcRenderer.invoke('unblock-room', roomNumber),
+  addCharge: (d) => ipcRenderer.invoke('add-charge', d),
+  getBookingCharges: (id) => ipcRenderer.invoke('get-booking-charges', id),
+
+  // Blocks
+  blockRoom: (d) => ipcRenderer.invoke('block-room', d),
+  unblockRoom: (n) => ipcRenderer.invoke('unblock-room', n),
   getBlockedRooms: () => ipcRenderer.invoke('get-blocked-rooms'),
-  
-  // Service Tracking
+
+  // Service
   getServiceQueue: () => ipcRenderer.invoke('get-service-queue'),
-  startRoomService: (roomNumber) => ipcRenderer.invoke('start-room-service', roomNumber),
-  completeRoomService: (roomNumber) => ipcRenderer.invoke('complete-room-service', roomNumber),
-  
+  startRoomService: (n) => ipcRenderer.invoke('start-room-service', n),
+  completeRoomService: (n) => ipcRenderer.invoke('complete-room-service', n),
+
+  // Inventory
+  getAllInventory: () => ipcRenderer.invoke('get-all-inventory'),
+  getInventoryByCategory: (c) => ipcRenderer.invoke('get-inventory-by-category', c),
+  getLowStockItems: () => ipcRenderer.invoke('get-low-stock-items'),
+  addStock: (d) => ipcRenderer.invoke('add-stock', d),
+  deductStock: (d) => ipcRenderer.invoke('deduct-stock', d),
+  updateInventoryItem: (d) => ipcRenderer.invoke('update-inventory-item', d),
+  addInventoryItem: (d) => ipcRenderer.invoke('add-inventory-item', d),
+  getInventoryTransactions: (id, limit) => ipcRenderer.invoke('get-inventory-transactions', id, limit),
+
   // Guests
   getAllGuests: () => ipcRenderer.invoke('get-all-guests'),
-  searchGuests: (searchTerm) => ipcRenderer.invoke('search-guests', searchTerm),
-  getGuestHistory: (guestId) => ipcRenderer.invoke('get-guest-history', guestId),
-  
+  searchGuests: (t) => ipcRenderer.invoke('search-guests', t),
+
   // Analytics
-  getOccupancyAnalytics: (days) => ipcRenderer.invoke('get-occupancy-analytics', days),
-  getRevenueAnalytics: (month, year) => ipcRenderer.invoke('get-revenue-analytics', month, year),
-  getGuestAnalytics: (month, year) => ipcRenderer.invoke('get-guest-analytics', month, year),
-  getRoomPerformance: (month, year) => ipcRenderer.invoke('get-room-performance', month, year),
-  getHousekeepingMetrics: (month, year) => ipcRenderer.invoke('get-housekeeping-metrics', month, year),
-  
+  getOccupancyAnalytics: (d) => ipcRenderer.invoke('get-occupancy-analytics', d),
+  getRevenueAnalytics: (m, y) => ipcRenderer.invoke('get-revenue-analytics', m, y),
+  getGuestAnalytics: (m, y) => ipcRenderer.invoke('get-guest-analytics', m, y),
+  getRoomPerformance: (m, y) => ipcRenderer.invoke('get-room-performance', m, y),
+  getHousekeepingMetrics: (m, y) => ipcRenderer.invoke('get-housekeeping-metrics', m, y),
+
   // Export & Backup
-  exportData: (exportType) => ipcRenderer.invoke('export-data', exportType),
-  createBackup: () => ipcRenderer.invoke('create-backup')
+  exportData: (t) => ipcRenderer.invoke('export-data', t),
+  createBackup: () => ipcRenderer.invoke('create-backup'),
 });

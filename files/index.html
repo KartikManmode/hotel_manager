@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LOTUS LAKE Hotel Manager</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app-container">
+
+  <!-- TOP NAV -->
+  <nav class="top-nav">
+    <div class="nav-left">
+      <div class="nav-logo">🏨</div>
+      <div class="nav-brand">
+        <span class="brand-name">LOTUS LAKE</span>
+        <span class="brand-sub">Hotel Manager</span>
+      </div>
+    </div>
+    <div class="nav-stats" id="navStats">
+      <div class="nav-stat occupied"><span class="ns-val" id="statOccupied">-</span><span class="ns-lbl">Occupied</span></div>
+      <div class="nav-stat reserved"><span class="ns-val" id="statReserved">-</span><span class="ns-lbl">Reserved</span></div>
+      <div class="nav-stat available"><span class="ns-val" id="statAvailable">-</span><span class="ns-lbl">Available</span></div>
+      <div class="nav-stat arrivals"><span class="ns-val" id="statArrivals">-</span><span class="ns-lbl">Arrivals</span></div>
+      <div class="nav-stat departures"><span class="ns-val" id="statDepartures">-</span><span class="ns-lbl">Departures</span></div>
+      <div class="nav-stat service"><span class="ns-val" id="statService">-</span><span class="ns-lbl">Need Service</span></div>
+      <div class="nav-stat lowstock" id="lowStockStat"><span class="ns-val" id="statLowStock">-</span><span class="ns-lbl">Low Stock</span></div>
+    </div>
+    <div class="nav-right">
+      <span class="nav-date" id="navDate"></span>
+      <span class="nav-time" id="navTime"></span>
+    </div>
+  </nav>
+
+  <div class="main-layout">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sidebar-menu">
+        <button class="menu-btn active" data-view="dashboard"><span class="menu-icon">🏠</span><span class="menu-label">Dashboard</span></button>
+        <div class="menu-divider"><span>Reservations</span></div>
+        <button class="menu-btn" data-view="bookings"><span class="menu-icon">📅</span><span class="menu-label">Bookings</span></button>
+        <button class="menu-btn" data-view="checkin"><span class="menu-icon">✅</span><span class="menu-label">Check-in</span></button>
+        <button class="menu-btn" data-view="checkout"><span class="menu-icon">🚪</span><span class="menu-label">Check-out</span></button>
+        <div class="menu-divider"><span>Operations</span></div>
+        <button class="menu-btn" data-view="charges"><span class="menu-icon">💰</span><span class="menu-label">Add Charges</span></button>
+        <button class="menu-btn" data-view="service"><span class="menu-icon">🧹</span><span class="menu-label">Housekeeping</span></button>
+        <button class="menu-btn" data-view="inventory"><span class="menu-icon">📦</span><span class="menu-label">Inventory</span><span class="menu-badge" id="lowStockBadge" style="display:none"></span></button>
+        <button class="menu-btn" data-view="block"><span class="menu-icon">🚫</span><span class="menu-label">Block Room</span></button>
+        <div class="menu-divider"><span>Data</span></div>
+        <button class="menu-btn" data-view="guests"><span class="menu-icon">👥</span><span class="menu-label">Guests</span></button>
+        <button class="menu-btn" data-view="analytics"><span class="menu-icon">📊</span><span class="menu-label">Analytics</span></button>
+        <button class="menu-btn" data-view="mmt"><span class="menu-icon">🌐</span><span class="menu-label">MakeMyTrip</span></button>
+        <button class="menu-btn" data-view="settings"><span class="menu-icon">⚙️</span><span class="menu-label">Settings</span></button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="content-area">
+
+      <!-- DASHBOARD -->
+      <div id="dashboardView" class="view active">
+        <div class="view-header">
+          <div><h2>Room Status Board</h2><p class="view-sub">Live overview of all rooms</p></div>
+          <button class="btn-icon" onclick="app.refreshDashboard()" title="Refresh">🔄 Refresh</button>
+        </div>
+        <div class="room-grid" id="roomGrid"></div>
+        <div class="legend-bar">
+          <span class="legend-item"><span class="legend-dot available"></span>Available</span>
+          <span class="legend-item"><span class="legend-dot reserved"></span>Reserved</span>
+          <span class="legend-item"><span class="legend-dot occupied"></span>Occupied</span>
+          <span class="legend-item"><span class="legend-dot needs_service"></span>Needs Service</span>
+          <span class="legend-item"><span class="legend-dot under_cleaning"></span>Cleaning</span>
+          <span class="legend-item"><span class="legend-dot blocked"></span>Blocked</span>
+        </div>
+      </div>
+
+      <!-- BOOKINGS -->
+      <div id="bookingsView" class="view">
+        <div class="view-header">
+          <div><h2>Bookings</h2><p class="view-sub">Reserve rooms up to 90 days in advance</p></div>
+        </div>
+        <div class="tab-bar">
+          <button class="tab-btn active" onclick="app.switchTab(this,'newBooking','bookingsView')">➕ New Booking</button>
+          <button class="tab-btn" onclick="app.switchTab(this,'upcomingBookings','bookingsView')">📋 Upcoming</button>
+          <button class="tab-btn" onclick="app.switchTab(this,'bookingCalendar','bookingsView')">📅 Calendar</button>
+        </div>
+
+        <div id="newBooking" class="tab-pane active">
+          <form id="bookingForm" class="form-card">
+            <div class="form-section-title">Room & Dates</div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Check-in Date & Time *</label>
+                <input type="datetime-local" id="bkCheckin" required>
+              </div>
+              <div class="form-group">
+                <label>Check-out Date *</label>
+                <input type="date" id="bkCheckout" required>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Room *</label>
+                <select id="bkRoom" required>
+                  <option value="">Select dates first</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Room Rate (₹/night) *</label>
+                <input type="number" id="bkRate" value="2000" min="0" required>
+              </div>
+            </div>
+            <div class="form-section-title" style="margin-top:1.5rem">Guest Details</div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Guest Name *</label>
+                <input type="text" id="bkGuestName" required>
+              </div>
+              <div class="form-group">
+                <label>Contact *</label>
+                <input type="tel" id="bkContact" required>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Email</label>
+                <input type="email" id="bkEmail">
+              </div>
+              <div class="form-group">
+                <label>No. of Guests</label>
+                <input type="number" id="bkGuests" value="1" min="1" max="6">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>ID Proof</label>
+                <select id="bkIdType">
+                  <option>Aadhar Card</option>
+                  <option>Passport</option>
+                  <option>Driving License</option>
+                  <option>Voter ID</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>ID Number</label>
+                <input type="text" id="bkIdNumber">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Booking Source</label>
+                <select id="bkSource">
+                  <option value="walk-in">Walk-in</option>
+                  <option value="phone">Phone</option>
+                  <option value="MakeMyTrip">MakeMyTrip</option>
+                  <option value="Booking.com">Booking.com</option>
+                  <option value="Goibibo">Goibibo</option>
+                  <option value="OYO">OYO</option>
+                  <option value="Airbnb">Airbnb</option>
+                  <option value="Direct Website">Direct Website</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Advance Payment (₹)</label>
+                <input type="number" id="bkAdvance" value="0" min="0">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Special Notes</label>
+              <textarea id="bkNotes" rows="2"></textarea>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn-primary">📅 Save Reservation</button>
+              <button type="button" class="btn-ghost" onclick="document.getElementById('bookingForm').reset()">Clear</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="upcomingBookings" class="tab-pane">
+          <div id="upcomingList"></div>
+        </div>
+
+        <div id="bookingCalendar" class="tab-pane">
+          <div id="calendarContainer"></div>
+        </div>
+      </div>
+
+      <!-- CHECK-IN -->
+      <div id="checkinView" class="view">
+        <div class="view-header">
+          <div><h2>Check-in</h2><p class="view-sub">Arrivals from reservations or walk-ins</p></div>
+        </div>
+        <div class="tab-bar">
+          <button class="tab-btn active" onclick="app.switchTab(this,'todayArrivals','checkinView')">📥 Today's Arrivals</button>
+          <button class="tab-btn" onclick="app.switchTab(this,'walkinCheckin','checkinView')">🚶 Walk-in</button>
+        </div>
+
+        <div id="todayArrivals" class="tab-pane active">
+          <div id="arrivalsList"></div>
+        </div>
+
+        <div id="walkinCheckin" class="tab-pane">
+          <form id="walkinForm" class="form-card">
+            <div class="info-banner">🚶 Walk-in guest — no prior reservation</div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Room *</label>
+                <select id="wiRoom" required></select>
+              </div>
+              <div class="form-group">
+                <label>No. of Guests</label>
+                <input type="number" id="wiGuests" value="1" min="1" max="6">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Guest Name *</label>
+                <input type="text" id="wiGuestName" required>
+              </div>
+              <div class="form-group">
+                <label>Contact *</label>
+                <input type="tel" id="wiContact" required>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>ID Proof</label>
+                <select id="wiIdType">
+                  <option>Aadhar Card</option>
+                  <option>Passport</option>
+                  <option>Driving License</option>
+                  <option>Voter ID</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>ID Number</label>
+                <input type="text" id="wiIdNumber">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Check-in *</label>
+                <input type="datetime-local" id="wiCheckin" required>
+              </div>
+              <div class="form-group">
+                <label>Expected Check-out *</label>
+                <input type="date" id="wiCheckout" required>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Room Rate (₹/night) *</label>
+                <input type="number" id="wiRate" value="2000" required>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn-primary">✅ Check In Guest</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- CHECKOUT -->
+      <div id="checkoutView" class="view">
+        <div class="view-header">
+          <div><h2>Check-out</h2><p class="view-sub">Process guest departures</p></div>
+        </div>
+        <div class="form-card">
+          <div class="form-group">
+            <label>Select Room</label>
+            <select id="coRoomSelect" onchange="app.loadCheckoutDetails()">
+              <option value="">Select occupied room...</option>
+            </select>
+          </div>
+        </div>
+        <div id="coDetails" style="display:none">
+          <div class="card guest-card" id="coGuestInfo"></div>
+          <div class="card" id="coBilling"></div>
+          <form id="checkoutForm" class="form-card">
+            <input type="hidden" id="coBookingId">
+            <input type="hidden" id="coRoomNumber">
+            <div class="form-row">
+              <div class="form-group">
+                <label>Check-out Date & Time *</label>
+                <input type="datetime-local" id="coDatetime" required>
+              </div>
+              <div class="form-group">
+                <label>Payment Status *</label>
+                <select id="coPayStatus">
+                  <option value="paid">Paid</option>
+                  <option value="pending">Pending</option>
+                  <option value="partial">Partial</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Payment Method</label>
+                <select id="coPayMethod">
+                  <option value="cash">Cash</option>
+                  <option value="card">Card</option>
+                  <option value="upi">UPI</option>
+                  <option value="bank_transfer">Bank Transfer</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Notes</label>
+              <textarea id="coNotes" rows="2"></textarea>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn-primary">🚪 Complete Check-out</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- ADD CHARGES -->
+      <div id="chargesView" class="view">
+        <div class="view-header">
+          <div><h2>Add Charges</h2><p class="view-sub">Add extra charges to a guest's bill</p></div>
+        </div>
+        <form id="chargesForm" class="form-card">
+          <div class="form-group">
+            <label>Room *</label>
+            <select id="chRoom" required onchange="app.loadGuestForCharges()">
+              <option value="">Select occupied room...</option>
+            </select>
+          </div>
+          <div id="chGuestInfo" class="info-banner" style="display:none"></div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Category *</label>
+              <select id="chCategory" required>
+                <option>Food & Beverage</option>
+                <option>Laundry</option>
+                <option>Extra Bed</option>
+                <option>Minibar</option>
+                <option>Phone Calls</option>
+                <option>Transportation</option>
+                <option>Spa / Wellness</option>
+                <option>Other Services</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Amount (₹) *</label>
+              <input type="number" id="chAmount" min="0" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Description</label>
+            <input type="text" id="chDesc" placeholder="e.g. 2x Breakfast, Room service">
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn-primary">➕ Add Charge</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- HOUSEKEEPING -->
+      <div id="serviceView" class="view">
+        <div class="view-header">
+          <div><h2>Housekeeping</h2><p class="view-sub">Room servicing queue</p></div>
+          <button class="btn-icon" onclick="app.loadServiceQueue()">🔄 Refresh</button>
+        </div>
+        <div id="serviceQueue"></div>
+      </div>
+
+      <!-- INVENTORY -->
+      <div id="inventoryView" class="view">
+        <div class="view-header">
+          <div><h2>Inventory</h2><p class="view-sub">Track and manage hotel supplies</p></div>
+        </div>
+        <div class="tab-bar">
+          <button class="tab-btn active" onclick="app.switchTab(this,'invOverview','inventoryView')">📊 Overview</button>
+          <button class="tab-btn" onclick="app.switchTab(this,'invManage','inventoryView')">📦 Manage Stock</button>
+          <button class="tab-btn" onclick="app.switchTab(this,'invHistory','inventoryView')">📋 History</button>
+          <button class="tab-btn" onclick="app.switchTab(this,'invReorder','inventoryView')">⚠️ Reorder</button>
+          <button class="tab-btn" onclick="app.switchTab(this,'invAddItem','inventoryView')">➕ Add Item</button>
+        </div>
+
+        <div id="invOverview" class="tab-pane active">
+          <div id="inventoryOverview"></div>
+        </div>
+
+        <div id="invManage" class="tab-pane">
+          <div class="form-card">
+            <div class="form-section-title">Add or Deduct Stock</div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Category</label>
+                <select id="invCatFilter" onchange="app.filterInventoryItems()">
+                  <option value="all">All Categories</option>
+                  <option>Toiletries</option>
+                  <option>Linen</option>
+                  <option>Minibar</option>
+                  <option>Cleaning</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Item *</label>
+                <select id="invItem"></select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Action *</label>
+                <select id="invAction">
+                  <option value="add">➕ Add Stock</option>
+                  <option value="deduct">➖ Deduct Stock</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Quantity *</label>
+                <input type="number" id="invQty" min="1" required>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Notes</label>
+              <input type="text" id="invNotes" placeholder="e.g. Purchased from supplier, Damaged goods">
+            </div>
+            <div class="form-actions">
+              <button class="btn-primary" onclick="app.handleStockChange()">Update Stock</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="invHistory" class="tab-pane">
+          <div class="form-card" style="margin-bottom:1rem">
+            <div class="form-row">
+              <div class="form-group">
+                <label>Filter by Item</label>
+                <select id="invHistoryFilter" onchange="app.loadInventoryHistory()">
+                  <option value="">All Items</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div id="inventoryHistory"></div>
+        </div>
+
+        <div id="invReorder" class="tab-pane">
+          <div id="reorderList"></div>
+        </div>
+
+        <div id="invAddItem" class="tab-pane">
+          <form id="addItemForm" class="form-card">
+            <div class="form-section-title">Add New Inventory Item</div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Item Name *</label>
+                <input type="text" id="newItemName" required>
+              </div>
+              <div class="form-group">
+                <label>Category *</label>
+                <select id="newItemCategory" required>
+                  <option>Toiletries</option>
+                  <option>Linen</option>
+                  <option>Minibar</option>
+                  <option>Cleaning</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Unit *</label>
+                <select id="newItemUnit">
+                  <option value="pcs">Pieces</option>
+                  <option value="litre">Litre</option>
+                  <option value="bottle">Bottle</option>
+                  <option value="pair">Pair</option>
+                  <option value="kg">KG</option>
+                  <option value="pack">Pack</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Minimum Stock *</label>
+                <input type="number" id="newItemMin" value="10" min="1" required>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn-primary">➕ Add Item</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- BLOCK ROOM -->
+      <div id="blockView" class="view">
+        <div class="view-header">
+          <div><h2>Block Room</h2><p class="view-sub">Block rooms for maintenance or special purposes</p></div>
+        </div>
+        <div class="tab-bar">
+          <button class="tab-btn active" onclick="app.switchTab(this,'blockNew','blockView')">🚫 Block Room</button>
+          <button class="tab-btn" onclick="app.switchTab(this,'blockedList','blockView')">📋 Blocked Rooms</button>
+        </div>
+        <div id="blockNew" class="tab-pane active">
+          <form id="blockForm" class="form-card">
+            <div class="form-row">
+              <div class="form-group">
+                <label>Room *</label>
+                <select id="blRoom" required></select>
+              </div>
+              <div class="form-group">
+                <label>Reason *</label>
+                <select id="blReason" required>
+                  <option>Maintenance</option>
+                  <option>Renovation</option>
+                  <option>Reserved for VIP</option>
+                  <option>Deep Cleaning</option>
+                  <option>Out of Order</option>
+                  <option>Other</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Start Date *</label>
+                <input type="date" id="blStart" required>
+              </div>
+              <div class="form-group">
+                <label>End Date *</label>
+                <input type="date" id="blEnd" required>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Notes</label>
+              <textarea id="blNotes" rows="2"></textarea>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn-primary">🚫 Block Room</button>
+            </div>
+          </form>
+        </div>
+        <div id="blockedList" class="tab-pane">
+          <div id="blockedRoomsList"></div>
+        </div>
+      </div>
+
+      <!-- GUESTS -->
+      <div id="guestsView" class="view">
+        <div class="view-header">
+          <div><h2>Guest Database</h2><p class="view-sub">All guests and their history</p></div>
+          <div class="search-bar">
+            <input type="text" id="guestSearch" placeholder="Name or phone...">
+            <button onclick="app.searchGuests()">🔍</button>
+          </div>
+        </div>
+        <div id="guestsList"></div>
+      </div>
+
+      <!-- ANALYTICS -->
+      <div id="analyticsView" class="view">
+        <div class="view-header">
+          <div><h2>Analytics</h2><p class="view-sub">Business performance insights</p></div>
+        </div>
+        <div class="tab-bar">
+          <button class="tab-btn active" onclick="app.switchAnalyticsTab('occupancy')">📈 Occupancy</button>
+          <button class="tab-btn" onclick="app.switchAnalyticsTab('revenue')">💰 Revenue</button>
+          <button class="tab-btn" onclick="app.switchAnalyticsTab('guest')">👥 Guests</button>
+          <button class="tab-btn" onclick="app.switchAnalyticsTab('room')">🏨 Rooms</button>
+          <button class="tab-btn" onclick="app.switchAnalyticsTab('housekeeping')">🧹 Housekeeping</button>
+        </div>
+        <div id="occupancyAnalytics" class="tab-pane active analytics-pane">
+          <div class="analytics-controls"><label>Period:</label>
+            <select id="occPeriod" onchange="app.loadOccupancyAnalytics()">
+              <option value="7">Last 7 days</option>
+              <option value="30" selected>Last 30 days</option>
+              <option value="90">Last 90 days</option>
+            </select>
+          </div>
+          <div id="occupancyData"></div>
+        </div>
+        <div id="revenueAnalytics" class="tab-pane analytics-pane">
+          <div class="analytics-controls"><label>Month:</label>
+            <select id="revMonth"></select><select id="revYear"></select>
+            <button onclick="app.loadRevenueAnalytics()">Load</button>
+          </div>
+          <div id="revenueData"></div>
+        </div>
+        <div id="guestAnalytics" class="tab-pane analytics-pane">
+          <div class="analytics-controls"><label>Month:</label>
+            <select id="gaMonth"></select><select id="gaYear"></select>
+            <button onclick="app.loadGuestAnalytics()">Load</button>
+          </div>
+          <div id="guestData"></div>
+        </div>
+        <div id="roomAnalytics" class="tab-pane analytics-pane">
+          <div class="analytics-controls"><label>Month:</label>
+            <select id="raMonth"></select><select id="raYear"></select>
+            <button onclick="app.loadRoomPerformance()">Load</button>
+          </div>
+          <div id="roomData"></div>
+        </div>
+        <div id="housekeepingAnalytics" class="tab-pane analytics-pane">
+          <div class="analytics-controls"><label>Month:</label>
+            <select id="hkMonth"></select><select id="hkYear"></select>
+            <button onclick="app.loadHousekeepingMetrics()">Load</button>
+          </div>
+          <div id="housekeepingData"></div>
+        </div>
+      </div>
+
+      <!-- MAKEMYTRIP -->
+      <div id="mmtView" class="view">
+        <div class="view-header">
+          <div><h2>MakeMyTrip</h2><p class="view-sub">Import and manage MMT bookings</p></div>
+        </div>
+        <div class="tab-bar">
+          <button class="tab-btn active" onclick="app.switchTab(this,'mmtImport','mmtView')">📥 Import Booking</button>
+          <button class="tab-btn" onclick="app.switchTab(this,'mmtBookings','mmtView')">📋 MMT Bookings</button>
+          <button class="tab-btn" onclick="app.switchTab(this,'mmtGuide','mmtView')">❓ How to Use</button>
+        </div>
+
+        <div id="mmtImport" class="tab-pane active">
+          <div class="mmt-header-card">
+            <div class="mmt-logo">MMT</div>
+            <div>
+              <h3>Import MakeMyTrip Booking</h3>
+              <p>Copy booking details from MMT email/dashboard and fill below</p>
+            </div>
+            <button class="btn-secondary" onclick="app.checkMMTNow()">🔄 Mark as Checked</button>
+          </div>
+          <div id="mmtLastCheck" class="info-banner"></div>
+          <form id="mmtForm" class="form-card">
+            <div class="form-row">
+              <div class="form-group">
+                <label>MMT Booking ID *</label>
+                <input type="text" id="mmtBookingId" placeholder="e.g. NH2502171234567" required>
+              </div>
+              <div class="form-group">
+                <label>Room *</label>
+                <select id="mmtRoom" required></select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Guest Name *</label>
+                <input type="text" id="mmtGuestName" required>
+              </div>
+              <div class="form-group">
+                <label>Contact *</label>
+                <input type="tel" id="mmtContact" required>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Check-in Date *</label>
+                <input type="datetime-local" id="mmtCheckin" required>
+              </div>
+              <div class="form-group">
+                <label>Check-out Date *</label>
+                <input type="date" id="mmtCheckout" required>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>No. of Guests</label>
+                <input type="number" id="mmtGuests" value="1" min="1">
+              </div>
+              <div class="form-group">
+                <label>Room Rate (₹/night)</label>
+                <input type="number" id="mmtRate" value="2000">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Special Notes</label>
+              <textarea id="mmtNotes" rows="2"></textarea>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn-primary mmt-btn">📥 Import Booking</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="mmtBookings" class="tab-pane">
+          <div id="mmtBookingsList"></div>
+        </div>
+
+        <div id="mmtGuide" class="tab-pane">
+          <div class="guide-card">
+            <h3>📱 How to Import MMT Bookings</h3>
+            <div class="guide-steps">
+              <div class="guide-step"><span class="step-num">1</span><div><strong>Check your MMT dashboard</strong><p>Log in to MakeMyTrip partner dashboard or check booking confirmation email</p></div></div>
+              <div class="guide-step"><span class="step-num">2</span><div><strong>Note down booking details</strong><p>MMT Booking ID, Guest name, contact, check-in/out dates</p></div></div>
+              <div class="guide-step"><span class="step-num">3</span><div><strong>Import here</strong><p>Fill in the Import Booking form — room will be reserved automatically</p></div></div>
+              <div class="guide-step"><span class="step-num">4</span><div><strong>Check-in on arrival</strong><p>When guest arrives, go to Check-in → Today's Arrivals → Click Check In</p></div></div>
+            </div>
+            <div class="reminder-card">
+              <span class="reminder-icon">⏰</span>
+              <div><strong>Set a 15-minute reminder</strong><p>Check your MMT dashboard every 15 minutes during peak hours to catch new bookings quickly</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SETTINGS -->
+      <div id="settingsView" class="view">
+        <div class="view-header">
+          <div><h2>Settings</h2><p class="view-sub">Data management and configuration</p></div>
+        </div>
+        <div class="settings-grid">
+          <div class="card">
+            <h3>💾 Backup</h3>
+            <p>Last backup: <strong id="lastBackupTime">Never</strong></p>
+            <button class="btn-primary" onclick="app.createBackup()" style="margin-top:1rem">Create Backup</button>
+          </div>
+          <div class="card">
+            <h3>📤 Export Data</h3>
+            <div class="export-btns">
+              <button class="btn-secondary" onclick="app.exportData('guests')">Guests CSV</button>
+              <button class="btn-secondary" onclick="app.exportData('bookings')">Bookings CSV</button>
+              <button class="btn-secondary" onclick="app.exportData('inventory')">Inventory CSV</button>
+              <button class="btn-secondary" onclick="app.exportData('reorder')">Reorder List</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>ℹ️ About</h3>
+            <p><strong>LOTUS LAKE Hotel Manager</strong></p>
+            <p>Version 2.0.0</p>
+            <p>Rooms: 101–110 (10 rooms)</p>
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- RIGHT PANEL -->
+    <aside class="right-panel">
+      <div class="panel-section">
+        <h4>Today's Departures</h4>
+        <div id="panelDepartures"><p class="empty-msg">None today</p></div>
+      </div>
+      <div class="panel-section">
+        <h4>Expected Arrivals</h4>
+        <div id="panelArrivals"><p class="empty-msg">None today</p></div>
+      </div>
+      <div class="panel-section">
+        <h4>⚠️ Alerts</h4>
+        <div id="panelAlerts"><p class="empty-msg">All clear</p></div>
+      </div>
+    </aside>
+
+  </div>
+</div>
+
+<!-- ROOM MODAL -->
+<div id="roomModal" class="modal-overlay" onclick="app.closeModal(this)">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <button class="modal-close" onclick="app.closeModal()">✕</button>
+    <div id="modalContent"></div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast" class="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

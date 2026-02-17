@@ -1,1196 +1,1114 @@
-// LOTUS LAKE Hotel Management System - Main Application
+// ─── APP.JS - LOTUS LAKE HOTEL MANAGER v2.0 ───
+const app = {
 
-class HotelApp {
-  constructor() {
-    this.currentView = 'dashboard';
-    this.currentBooking = null;
-    this.init();
-  }
-
+  // ─── INIT ───
   async init() {
-    this.setupEventListeners();
-    this.setCurrentDate();
-    this.populateMonthYearSelectors();
+    this.setDateTime();
+    setInterval(() => this.setDateTime(), 1000);
+    this.setupNavigation();
+    this.setupForms();
+    this.populateAnalyticsDropdowns();
     await this.refreshDashboard();
-    await this.loadTodaysActivity();
-  }
+    await this.loadRightPanel();
+    this.startMMTReminder();
+    setInterval(() => this.loadRightPanel(), 60000);
+  },
 
-  setupEventListeners() {
-    // Menu navigation
-    document.querySelectorAll('.menu-btn').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        this.switchView(e.currentTarget.dataset.view);
-      });
-    });
-
-    // Forms
-    document.getElementById('checkinForm').addEventListener('submit', (e) => {
-      e.preventDefault();
-      this.handleCheckin();
-    });
-
-    document.getElementById('checkoutForm').addEventListener('submit', (e) => {
-      e.preventDefault();
-      this.handleCheckout();
-    });
-
-    document.getElementById('chargesForm').addEventListener('submit', (e) => {
-      e.preventDefault();
-      this.handleAddCharge();
-    });
-
-    document.getElementById('blockForm').addEventListener('submit', (e) => {
-      e.preventDefault();
-      this.handleBlockRoom();
-    });
-
-    // Guest search
-    document.getElementById('guestSearch').addEventListener('keyup', (e) => {
-      if (e.key === 'Enter') {
-        this.searchGuests();
-      }
-    });
-
-    // Set default datetime for check-in
+  setDateTime() {
     const now = new Date();
-    const localDatetime = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-    document.getElementById('checkinDatetime').value = localDatetime;
-    document.getElementById('checkoutDatetime').value = localDatetime;
-  }
+    document.getElementById('navDate').textContent = now.toLocaleDateString('en-IN', { weekday:'short', day:'numeric', month:'short', year:'numeric' });
+    document.getElementById('navTime').textContent = now.toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' });
+  },
 
-  setCurrentDate() {
-    const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-    const today = new Date().toLocaleDateString('en-IN', options);
-    document.getElementById('currentDate').textContent = today;
-  }
-
-  switchView(viewName) {
-    // Hide all views
-    document.querySelectorAll('.view').forEach(view => {
-      view.classList.remove('active');
-    });
-
-    // Show selected view
-    document.getElementById(viewName + 'View').classList.add('active');
-
-    // Update menu buttons
+  // ─── NAVIGATION ───
+  setupNavigation() {
     document.querySelectorAll('.menu-btn').forEach(btn => {
-      btn.classList.remove('active');
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.menu-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const view = btn.dataset.view;
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        document.getElementById(view + 'View').classList.add('active');
+        this.onViewChange(view);
+      });
     });
-    document.querySelector(`[data-view="${viewName}"]`).classList.add('active');
+  },
 
-    this.currentView = viewName;
-
-    // Load data for specific views
-    if (viewName === 'checkin') {
-      this.loadAvailableRooms('checkinRoom');
-    } else if (viewName === 'checkout') {
-      this.loadOccupiedRooms('checkoutRoomSelect');
-    } else if (viewName === 'charges') {
-      this.loadOccupiedRooms('chargesRoom');
-    } else if (viewName === 'block') {
-      this.loadAllRooms();
-    } else if (viewName === 'service') {
-      this.loadServiceQueue();
-    } else if (viewName === 'guests') {
-      this.loadAllGuests();
-    } else if (viewName === 'analytics') {
-      this.loadOccupancyAnalytics();
+  async onViewChange(view) {
+    switch(view) {
+      case 'dashboard': await this.refreshDashboard(); break;
+      case 'bookings': await this.loadUpcomingBookings(); await this.loadAvailableRoomsForBooking(); break;
+      case 'checkin': await this.loadTodaysArrivals(); await this.loadAvailableRoomsForWalkin(); break;
+      case 'checkout': await this.loadOccupiedRoomsForCheckout(); break;
+      case 'charges': await this.loadOccupiedRoomsForCharges(); break;
+      case 'service': await this.loadServiceQueue(); break;
+      case 'inventory': await this.loadInventoryOverview(); await this.loadInventoryItems(); break;
+      case 'block': await this.loadAvailableRoomsForBlock(); await this.loadBlockedRooms(); break;
+      case 'guests': await this.loadGuests(); break;
+      case 'analytics': await this.loadOccupancyAnalytics(); break;
+      case 'mmt': await this.loadMMTView(); break;
     }
-  }
+  },
 
+  // ─── DASHBOARD ───
   async refreshDashboard() {
-    try {
-      const stats = await window.hotelAPI.getDashboardStats();
-      
-      // Update stats
-      document.getElementById('occupancyRate').textContent = `${stats.occupied}/10 (${stats.occupancyRate}%)`;
-      document.getElementById('arrivalsCount').textContent = stats.arrivals;
-      document.getElementById('departuresCount').textContent = stats.departures;
-      document.getElementById('needsServiceCount').textContent = stats.needsService;
-      document.getElementById('blockedCount').textContent = stats.blocked;
-      document.getElementById('availableCount').textContent = stats.available;
+    const [stats, rooms] = await Promise.all([
+      window.hotelAPI.getDashboardStats(),
+      window.hotelAPI.getAllRooms()
+    ]);
+    // Update nav stats
+    document.getElementById('statOccupied').textContent = stats.occupied;
+    document.getElementById('statReserved').textContent = stats.reserved;
+    document.getElementById('statAvailable').textContent = stats.available;
+    document.getElementById('statArrivals').textContent = stats.arrivals;
+    document.getElementById('statDepartures').textContent = stats.departures;
+    document.getElementById('statService').textContent = stats.needsService + stats.underCleaning;
+    document.getElementById('statLowStock').textContent = stats.lowStock;
+    // Low stock badge
+    const badge = document.getElementById('lowStockBadge');
+    if (stats.lowStock > 0) { badge.style.display = 'flex'; badge.textContent = stats.lowStock; }
+    else badge.style.display = 'none';
+    // Render room grid
+    this.renderRoomGrid(rooms);
+  },
 
-      // Load room grid
-      await this.loadRoomGrid();
-    } catch (error) {
-      console.error('Error refreshing dashboard:', error);
-      this.showNotification('Error loading dashboard', 'error');
-    }
-  }
-
-  async loadRoomGrid() {
-    try {
-      const rooms = await window.hotelAPI.getAllRooms();
-      const roomGrid = document.getElementById('roomGrid');
-      roomGrid.innerHTML = '';
-
-      for (const room of rooms) {
-        const roomCard = document.createElement('div');
-        roomCard.className = `room-card ${room.status}`;
-        
-        let guestInfo = '';
-        if (room.status === 'occupied') {
-          const booking = await window.hotelAPI.getBookingByRoom(room.room_number);
-          if (booking) {
-            guestInfo = `<div class="room-guest">👤 ${booking.guest_name}</div>`;
-          }
-        }
-
-        roomCard.innerHTML = `
-          <div class="room-number">${room.room_number}</div>
-          <div class="room-status ${room.status}">${this.formatStatus(room.status)}</div>
-          ${guestInfo}
-        `;
-
-        roomCard.addEventListener('click', () => {
-          this.showRoomDetails(room.room_number);
-        });
-
-        roomGrid.appendChild(roomCard);
-      }
-    } catch (error) {
-      console.error('Error loading room grid:', error);
-    }
-  }
-
-  async showRoomDetails(roomNumber) {
-    try {
-      const room = await window.hotelAPI.getRoomDetails(roomNumber);
-      const modal = document.getElementById('roomModal');
-      const content = document.getElementById('roomModalContent');
-
-      let html = `
-        <h2>Room ${room.room_number}</h2>
-        <p><strong>Status:</strong> ${this.formatStatus(room.status)}</p>
-        <p><strong>Base Rate:</strong> ₹${room.base_rate}/night</p>
-      `;
-
+  async renderRoomGrid(rooms) {
+    const grid = document.getElementById('roomGrid');
+    const details = await Promise.all(rooms.map(r => window.hotelAPI.getRoomDetails(r.room_number)));
+    grid.innerHTML = details.map(room => {
+      const statusLabels = {
+        available: 'Available', reserved: 'Reserved', occupied: 'Occupied',
+        needs_service: 'Needs Service', under_cleaning: 'Cleaning', blocked: 'Blocked'
+      };
+      const statusIcons = {
+        available: '✅', reserved: '🟡', occupied: '🔴',
+        needs_service: '🧹', under_cleaning: '🔧', blocked: '🚫'
+      };
+      let guestHtml = '';
+      let sourceBadge = '';
       if (room.booking) {
-        const booking = room.booking;
-        html += `
-          <hr style="margin: 1.5rem 0;">
-          <h3>Current Guest</h3>
-          <p><strong>Name:</strong> ${booking.guest_name}</p>
-          <p><strong>Contact:</strong> ${booking.contact}</p>
-          <p><strong>Check-in:</strong> ${this.formatDateTime(booking.checkin_datetime)}</p>
-          <p><strong>Expected Check-out:</strong> ${this.formatDate(booking.expected_checkout_date)}</p>
-          <p><strong>Guests:</strong> ${booking.number_of_guests}</p>
-          <p><strong>Room Rate:</strong> ₹${booking.room_rate}/night</p>
-          
-          <h4 style="margin-top: 1rem;">Charges</h4>
-          <table class="billing-table">
-            <thead>
-              <tr>
-                <th>Category</th>
-                <th>Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${booking.charges.map(charge => `
-                <tr>
-                  <td>${charge.category}${charge.description ? `<br><small>${charge.description}</small>` : ''}</td>
-                  <td>₹${charge.amount.toFixed(2)}</td>
-                </tr>
-              `).join('')}
-            </tbody>
+        guestHtml = `<div class="room-guest-name">${room.booking.guest_name}</div>`;
+        if (room.booking.booking_source === 'MakeMyTrip') {
+          sourceBadge = `<span class="room-source-badge source-mmt">MMT</span>`;
+        } else if (room.booking.booking_source === 'walk-in') {
+          sourceBadge = `<span class="room-source-badge source-walkin">Walk-in</span>`;
+        } else if (room.booking.booking_source === 'phone') {
+          sourceBadge = `<span class="room-source-badge source-phone">Phone</span>`;
+        }
+      }
+      return `
+        <div class="room-card ${room.status}" onclick="app.openRoomModal(${room.room_number})">
+          <div class="room-number">${room.room_number}</div>
+          <div class="room-status-label">${statusIcons[room.status] || ''} ${statusLabels[room.status] || room.status}</div>
+          ${guestHtml}
+          ${sourceBadge}
+        </div>`;
+    }).join('');
+  },
+
+  async loadRightPanel() {
+    const activity = await window.hotelAPI.getTodaysActivity();
+    // Departures
+    const depEl = document.getElementById('panelDepartures');
+    depEl.innerHTML = activity.expectedDepartures.length ? activity.expectedDepartures.map(b =>
+      `<div class="panel-item"><strong>Room ${b.room_number}</strong><span>${b.guest_name}</span></div>`
+    ).join('') : '<p class="empty-msg">None today</p>';
+    // Arrivals
+    const arrEl = document.getElementById('panelArrivals');
+    arrEl.innerHTML = activity.expectedArrivals.length ? activity.expectedArrivals.map(b =>
+      `<div class="panel-item"><strong>Room ${b.room_number}</strong><span>${b.guest_name} · ${this.formatSource(b.booking_source)}</span></div>`
+    ).join('') : '<p class="empty-msg">None today</p>';
+    // Alerts
+    const alertEl = document.getElementById('panelAlerts');
+    const alerts = [];
+    activity.serviceAlerts.forEach(s => {
+      const hrs = s.service_start_datetime ?
+        ((Date.now() - new Date(s.service_start_datetime)) / 3600000).toFixed(1) : null;
+      if (hrs && hrs > 2) alerts.push(`<div class="panel-item danger"><strong>Room ${s.room_number}</strong><span>Cleaning ${hrs}h overdue!</span></div>`);
+    });
+    alertEl.innerHTML = alerts.length ? alerts.join('') : '<p class="empty-msg">All clear ✓</p>';
+  },
+
+  // ─── ROOM MODAL ───
+  async openRoomModal(roomNumber) {
+    const room = await window.hotelAPI.getRoomDetails(roomNumber);
+    const modal = document.getElementById('roomModal');
+    let html = `<h3 style="font-size:1.4rem;font-weight:900;margin-bottom:1.5rem">Room ${roomNumber}</h3>`;
+
+    if (room.status === 'available') {
+      html += `
+        <div class="info-banner success">✅ This room is available</div>
+        <div style="display:flex;gap:0.75rem;margin-top:1rem">
+          <button class="btn-primary" onclick="app.goToBooking(${roomNumber});app.closeModal()">📅 Make Booking</button>
+          <button class="btn-secondary" onclick="app.goToWalkin(${roomNumber});app.closeModal()">🚶 Walk-in Check-in</button>
+        </div>`;
+    } else if (room.status === 'reserved' && room.booking) {
+      const b = room.booking;
+      html += `
+        <div class="info-banner warning">🟡 Reserved — Guest arriving ${this.formatDate(b.checkin_datetime)}</div>
+        <div style="margin:1rem 0"><strong>${b.guest_name}</strong> · ${b.contact}</div>
+        <div style="font-size:0.85rem;color:var(--text-muted);margin-bottom:1rem">
+          Check-out: ${this.formatDate(b.expected_checkout_date)} · Source: ${this.formatSource(b.booking_source)}
+        </div>
+        <div style="display:flex;gap:0.75rem">
+          <button class="btn-success" onclick="app.checkinFromReservation(${b.id},${roomNumber});app.closeModal()">✅ Check In Now</button>
+          <button class="btn-danger" onclick="app.cancelReservation(${b.id});app.closeModal()">✕ Cancel</button>
+        </div>`;
+    } else if (room.status === 'occupied' && room.booking) {
+      const b = room.booking;
+      const charges = b.charges || [];
+      const total = b.totalCharges || 0;
+      html += `
+        <div class="info-banner alert">🔴 Occupied since ${this.formatDate(b.checkin_datetime)}</div>
+        <div style="margin:1rem 0">
+          <strong style="font-size:1.1rem">${b.guest_name}</strong><br>
+          <span style="color:var(--text-muted);font-size:0.85rem">${b.contact} · ${b.number_of_guests} guest(s)</span><br>
+          <span style="color:var(--text-muted);font-size:0.85rem">Expected checkout: ${this.formatDate(b.expected_checkout_date)}</span>
+        </div>
+        <div style="margin-bottom:1rem">
+          <strong>Bill Summary</strong>
+          <table class="billing-table" style="margin-top:0.5rem">
+            <thead><tr><th>Item</th><th>Amount</th></tr></thead>
+            <tbody>${charges.map(c => `<tr><td>${c.category}${c.description ? ' – '+c.description : ''}</td><td>₹${this.formatMoney(c.amount)}</td></tr>`).join('')}</tbody>
           </table>
-          <div class="billing-total">Total: ₹${booking.totalCharges.toFixed(2)}</div>
-        `;
-      }
-
-      content.innerHTML = html;
-      modal.classList.add('show');
-    } catch (error) {
-      console.error('Error showing room details:', error);
-      this.showNotification('Error loading room details', 'error');
+          <div class="billing-total">Total: ₹${this.formatMoney(total)}</div>
+        </div>
+        <div style="display:flex;gap:0.75rem;flex-wrap:wrap">
+          <button class="btn-primary" onclick="app.goToCharges(${roomNumber});app.closeModal()">💰 Add Charge</button>
+          <button class="btn-danger" onclick="app.goToCheckout(${roomNumber});app.closeModal()">🚪 Check Out</button>
+        </div>`;
+    } else if (room.status === 'needs_service') {
+      html += `
+        <div class="info-banner warning">🧹 This room needs cleaning</div>
+        <button class="btn-primary" style="margin-top:1rem" onclick="app.startService(${roomNumber});app.closeModal()">🧹 Start Cleaning</button>`;
+    } else if (room.status === 'under_cleaning') {
+      html += `
+        <div class="info-banner">🔧 Currently being cleaned</div>
+        <button class="btn-success" style="margin-top:1rem" onclick="app.completeService(${roomNumber});app.closeModal()">✅ Mark Complete</button>`;
+    } else if (room.status === 'blocked') {
+      html += `
+        <div class="info-banner alert">🚫 Room is blocked</div>
+        <button class="btn-secondary" style="margin-top:1rem" onclick="app.unblockRoom(${roomNumber});app.closeModal()">🔓 Unblock Room</button>`;
     }
-  }
 
-  closeModal() {
-    document.getElementById('roomModal').classList.remove('show');
-  }
+    document.getElementById('modalContent').innerHTML = html;
+    modal.classList.add('open');
+  },
 
-  async loadAvailableRooms(selectId) {
-    try {
-      const rooms = await window.hotelAPI.getAllRooms();
-      const select = document.getElementById(selectId);
-      select.innerHTML = '<option value="">Select Room</option>';
-      
-      rooms.filter(r => r.status === 'available').forEach(room => {
-        const option = document.createElement('option');
-        option.value = room.room_number;
-        option.textContent = `Room ${room.room_number} - ₹${room.base_rate}/night`;
-        select.appendChild(option);
-      });
-    } catch (error) {
-      console.error('Error loading available rooms:', error);
-    }
-  }
+  closeModal(overlay) {
+    if (overlay && overlay !== document.getElementById('roomModal')) return;
+    document.getElementById('roomModal').classList.remove('open');
+  },
 
-  async loadOccupiedRooms(selectId) {
-    try {
-      const rooms = await window.hotelAPI.getAllRooms();
-      const select = document.getElementById(selectId);
-      select.innerHTML = '<option value="">Select Room</option>';
-      
-      rooms.filter(r => r.status === 'occupied').forEach(room => {
-        const option = document.createElement('option');
-        option.value = room.room_number;
-        option.textContent = `Room ${room.room_number}`;
-        select.appendChild(option);
-      });
-    } catch (error) {
-      console.error('Error loading occupied rooms:', error);
-    }
-  }
+  goToBooking(roomNumber) {
+    document.querySelector('[data-view="bookings"]').click();
+    setTimeout(() => { if (roomNumber) document.getElementById('bkRoom').value = roomNumber; }, 300);
+  },
 
-  async loadAllRooms() {
-    try {
-      const rooms = await window.hotelAPI.getAllRooms();
-      const select = document.getElementById('blockRoomNumber');
-      select.innerHTML = '<option value="">Select Room</option>';
-      
-      rooms.forEach(room => {
-        const option = document.createElement('option');
-        option.value = room.room_number;
-        option.textContent = `Room ${room.room_number} - ${this.formatStatus(room.status)}`;
-        select.appendChild(option);
-      });
+  goToWalkin(roomNumber) {
+    document.querySelector('[data-view="checkin"]').click();
+    setTimeout(() => {
+      document.querySelector('[onclick*="walkinCheckin"]').click();
+      if (roomNumber) document.getElementById('wiRoom').value = roomNumber;
+    }, 300);
+  },
 
-      // Load blocked rooms list
-      this.loadBlockedRoomsList();
-    } catch (error) {
-      console.error('Error loading rooms:', error);
-    }
-  }
+  goToCharges(roomNumber) {
+    document.querySelector('[data-view="charges"]').click();
+    setTimeout(() => { document.getElementById('chRoom').value = roomNumber; app.loadGuestForCharges(); }, 300);
+  },
 
-  async handleCheckin() {
-    try {
-      const bookingData = {
-        roomNumber: parseInt(document.getElementById('checkinRoom').value),
-        guestName: document.getElementById('guestName').value,
-        contact: document.getElementById('contactNumber').value,
-        idProofType: document.getElementById('idProofType').value,
-        idProofNumber: document.getElementById('idNumber').value,
-        checkinDatetime: document.getElementById('checkinDatetime').value,
-        expectedCheckout: document.getElementById('expectedCheckout').value,
-        numberOfGuests: parseInt(document.getElementById('numberOfGuests').value),
-        roomRate: parseFloat(document.getElementById('roomRate').value),
-        specialNotes: document.getElementById('specialNotes').value,
-        bookingSource: document.getElementById('bookingSource').value
+  goToCheckout(roomNumber) {
+    document.querySelector('[data-view="checkout"]').click();
+    setTimeout(() => { document.getElementById('coRoomSelect').value = roomNumber; app.loadCheckoutDetails(); }, 300);
+  },
+
+  // ─── BOOKINGS ───
+  setupForms() {
+    // Set default dates
+    const now = new Date();
+    const todayStr = now.toISOString().slice(0,16);
+    const tmrw = new Date(now); tmrw.setDate(tmrw.getDate()+1);
+    const tmrwStr = tmrw.toISOString().split('T')[0];
+
+    // Booking form date watchers
+    ['bkCheckin','bkCheckout'].forEach(id => {
+      document.getElementById(id)?.addEventListener('change', () => this.loadAvailableRoomsForBooking());
+    });
+
+    if (document.getElementById('bkCheckin')) document.getElementById('bkCheckin').value = todayStr;
+    if (document.getElementById('bkCheckout')) document.getElementById('bkCheckout').value = tmrwStr;
+    if (document.getElementById('wiCheckin')) document.getElementById('wiCheckin').value = todayStr;
+    if (document.getElementById('wiCheckout')) document.getElementById('wiCheckout').value = tmrwStr;
+    if (document.getElementById('coDatetime')) document.getElementById('coDatetime').value = todayStr;
+
+    // Booking form
+    document.getElementById('bookingForm')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const data = {
+        roomNumber: parseInt(document.getElementById('bkRoom').value),
+        guestName: document.getElementById('bkGuestName').value,
+        contact: document.getElementById('bkContact').value,
+        email: document.getElementById('bkEmail').value,
+        idProofType: document.getElementById('bkIdType').value,
+        idProofNumber: document.getElementById('bkIdNumber').value,
+        checkinDatetime: document.getElementById('bkCheckin').value,
+        expectedCheckout: document.getElementById('bkCheckout').value,
+        numberOfGuests: parseInt(document.getElementById('bkGuests').value),
+        roomRate: parseFloat(document.getElementById('bkRate').value),
+        bookingSource: document.getElementById('bkSource').value,
+        advancePayment: parseFloat(document.getElementById('bkAdvance').value) || 0,
+        specialNotes: document.getElementById('bkNotes').value
       };
-
-      const result = await window.hotelAPI.createBooking(bookingData);
-      
+      if (!data.roomNumber) return this.toast('Please select a room', 'error');
+      const result = await window.hotelAPI.createReservation(data);
       if (result.success) {
-        this.showNotification('Check-in completed successfully!', 'success');
-        this.clearForm('checkinForm');
+        this.toast('Reservation created! Room reserved.', 'success');
+        document.getElementById('bookingForm').reset();
+        document.getElementById('bkCheckin').value = todayStr;
+        document.getElementById('bkCheckout').value = tmrwStr;
         await this.refreshDashboard();
-        await this.loadTodaysActivity();
-      }
-    } catch (error) {
-      console.error('Error during check-in:', error);
-      this.showNotification('Error during check-in', 'error');
-    }
-  }
+      } else this.toast(result.error || 'Error creating reservation', 'error');
+    });
 
-  async loadCheckoutDetails() {
-    const roomNumber = parseInt(document.getElementById('checkoutRoomSelect').value);
-    
-    if (!roomNumber) {
-      document.getElementById('checkoutDetails').style.display = 'none';
-      return;
-    }
-
-    try {
-      const booking = await window.hotelAPI.getBookingByRoom(roomNumber);
-      
-      if (booking) {
-        document.getElementById('checkoutBookingId').value = booking.id;
-        document.getElementById('checkoutRoomNumber').value = roomNumber;
-        
-        // Guest info
-        const guestInfo = `
-          <p><strong>Guest:</strong> ${booking.guest_name}</p>
-          <p><strong>Contact:</strong> ${booking.contact}</p>
-          <p><strong>Check-in:</strong> ${this.formatDateTime(booking.checkin_datetime)}</p>
-          <p><strong>Expected Check-out:</strong> ${this.formatDate(booking.expected_checkout_date)}</p>
-          <p><strong>Nights:</strong> ${this.calculateNights(booking.checkin_datetime, booking.expected_checkout_date)}</p>
-          <p><strong>Guests:</strong> ${booking.number_of_guests}</p>
-        `;
-        document.getElementById('checkoutGuestInfo').innerHTML = guestInfo;
-
-        // Billing
-        let billingHtml = `
-          <table class="billing-table">
-            <thead>
-              <tr>
-                <th>Category</th>
-                <th>Description</th>
-                <th>Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-        `;
-
-        booking.charges.forEach(charge => {
-          billingHtml += `
-            <tr>
-              <td>${charge.category}</td>
-              <td>${charge.description || '-'}</td>
-              <td>₹${charge.amount.toFixed(2)}</td>
-            </tr>
-          `;
-        });
-
-        billingHtml += `
-            </tbody>
-          </table>
-          <div class="billing-total">TOTAL AMOUNT: ₹${booking.totalCharges.toFixed(2)}</div>
-        `;
-
-        document.getElementById('checkoutBilling').innerHTML = billingHtml;
-        document.getElementById('checkoutDetails').style.display = 'block';
-      }
-    } catch (error) {
-      console.error('Error loading checkout details:', error);
-      this.showNotification('Error loading booking details', 'error');
-    }
-  }
-
-  async handleCheckout() {
-    try {
-      const checkoutData = {
-        bookingId: parseInt(document.getElementById('checkoutBookingId').value),
-        roomNumber: parseInt(document.getElementById('checkoutRoomNumber').value),
-        checkoutDatetime: document.getElementById('checkoutDatetime').value,
-        paymentStatus: document.getElementById('paymentStatus').value,
-        paymentMethod: document.getElementById('paymentMethod').value,
-        paymentNotes: document.getElementById('paymentNotes').value
+    // Walk-in form
+    document.getElementById('walkinForm')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const data = {
+        roomNumber: parseInt(document.getElementById('wiRoom').value),
+        guestName: document.getElementById('wiGuestName').value,
+        contact: document.getElementById('wiContact').value,
+        idProofType: document.getElementById('wiIdType').value,
+        idProofNumber: document.getElementById('wiIdNumber').value,
+        checkinDatetime: document.getElementById('wiCheckin').value,
+        expectedCheckout: document.getElementById('wiCheckout').value,
+        numberOfGuests: parseInt(document.getElementById('wiGuests').value),
+        roomRate: parseFloat(document.getElementById('wiRate').value)
       };
-
-      const result = await window.hotelAPI.checkoutBooking(checkoutData);
-      
+      const result = await window.hotelAPI.createWalkinCheckin(data);
       if (result.success) {
-        this.showNotification('Check-out completed successfully!', 'success');
-        document.getElementById('checkoutDetails').style.display = 'none';
-        document.getElementById('checkoutRoomSelect').value = '';
+        this.toast('Walk-in check-in successful!', 'success');
+        document.getElementById('walkinForm').reset();
+        document.getElementById('wiCheckin').value = todayStr;
+        document.getElementById('wiCheckout').value = tmrwStr;
         await this.refreshDashboard();
-        await this.loadTodaysActivity();
-      }
-    } catch (error) {
-      console.error('Error during checkout:', error);
-      this.showNotification('Error during checkout', 'error');
-    }
-  }
+      } else this.toast(result.error || 'Error', 'error');
+    });
 
-  async loadGuestForCharges() {
-    const roomNumber = parseInt(document.getElementById('chargesRoom').value);
-    
-    if (!roomNumber) {
-      document.getElementById('chargesGuestInfo').style.display = 'none';
-      return;
-    }
+    // Checkout form
+    document.getElementById('checkoutForm')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const data = {
+        bookingId: parseInt(document.getElementById('coBookingId').value),
+        roomNumber: parseInt(document.getElementById('coRoomNumber').value),
+        checkoutDatetime: document.getElementById('coDatetime').value,
+        paymentStatus: document.getElementById('coPayStatus').value,
+        paymentMethod: document.getElementById('coPayMethod').value,
+        paymentNotes: document.getElementById('coNotes').value
+      };
+      const result = await window.hotelAPI.checkoutBooking(data);
+      if (result.success) {
+        this.toast('Check-out complete! Room queued for service.', 'success');
+        document.getElementById('coDetails').style.display = 'none';
+        document.getElementById('coRoomSelect').value = '';
+        await this.refreshDashboard();
+      } else this.toast(result.error || 'Error', 'error');
+    });
 
-    try {
-      const booking = await window.hotelAPI.getBookingByRoom(roomNumber);
-      
-      if (booking) {
-        const info = `
-          <strong>Guest:</strong> ${booking.guest_name} | 
-          <strong>Room Rate:</strong> ₹${booking.room_rate}/night | 
-          <strong>Current Total:</strong> ₹${booking.totalCharges.toFixed(2)}
-        `;
-        document.getElementById('chargesGuestInfo').innerHTML = info;
-        document.getElementById('chargesGuestInfo').style.display = 'block';
-        
-        // Store booking ID for charges
-        this.currentBooking = booking;
-      }
-    } catch (error) {
-      console.error('Error loading guest info:', error);
-    }
-  }
-
-  async handleAddCharge() {
-    if (!this.currentBooking) {
-      this.showNotification('Please select a room first', 'error');
-      return;
-    }
-
-    try {
-      const chargeData = {
-        bookingId: this.currentBooking.id,
-        category: document.getElementById('chargeCategory').value,
-        amount: parseFloat(document.getElementById('chargeAmount').value),
-        description: document.getElementById('chargeDescription').value,
+    // Charges form
+    document.getElementById('chargesForm')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const bookingRoom = document.getElementById('chRoom').value;
+      const room = await window.hotelAPI.getRoomDetails(parseInt(bookingRoom));
+      if (!room?.booking) return this.toast('No active booking for this room', 'error');
+      const data = {
+        bookingId: room.booking.id,
+        category: document.getElementById('chCategory').value,
+        amount: parseFloat(document.getElementById('chAmount').value),
+        description: document.getElementById('chDesc').value,
         datetime: new Date().toISOString()
       };
-
-      const result = await window.hotelAPI.addCharge(chargeData);
-      
+      const result = await window.hotelAPI.addCharge(data);
       if (result.success) {
-        this.showNotification('Charge added successfully!', 'success');
-        document.getElementById('chargeAmount').value = '';
-        document.getElementById('chargeDescription').value = '';
-        
-        // Reload guest info to show updated total
-        await this.loadGuestForCharges();
-      }
-    } catch (error) {
-      console.error('Error adding charge:', error);
-      this.showNotification('Error adding charge', 'error');
-    }
-  }
+        this.toast('Charge added!', 'success');
+        document.getElementById('chAmount').value = '';
+        document.getElementById('chDesc').value = '';
+      } else this.toast('Error adding charge', 'error');
+    });
 
-  async handleBlockRoom() {
-    try {
-      const blockData = {
-        roomNumber: parseInt(document.getElementById('blockRoomNumber').value),
-        blockStartDate: document.getElementById('blockStartDate').value,
-        blockEndDate: document.getElementById('blockEndDate').value,
-        reason: document.getElementById('blockReason').value,
-        notes: document.getElementById('blockNotes').value
+    // Block form
+    document.getElementById('blockForm')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const data = {
+        roomNumber: parseInt(document.getElementById('blRoom').value),
+        reason: document.getElementById('blReason').value,
+        blockStartDate: document.getElementById('blStart').value,
+        blockEndDate: document.getElementById('blEnd').value,
+        notes: document.getElementById('blNotes').value
       };
-
-      const result = await window.hotelAPI.blockRoom(blockData);
-      
+      const result = await window.hotelAPI.blockRoom(data);
       if (result.success) {
-        this.showNotification('Room blocked successfully!', 'success');
-        this.clearForm('blockForm');
+        this.toast('Room blocked!', 'success');
+        document.getElementById('blockForm').reset();
         await this.refreshDashboard();
-        await this.loadBlockedRoomsList();
-      }
-    } catch (error) {
-      console.error('Error blocking room:', error);
-      this.showNotification('Error blocking room', 'error');
-    }
-  }
+      } else this.toast(result.error || 'Error', 'error');
+    });
 
-  async loadBlockedRoomsList() {
-    try {
-      const blockedRooms = await window.hotelAPI.getBlockedRooms();
-      const container = document.getElementById('blockedRoomsList');
-      
-      if (blockedRooms.length === 0) {
-        container.innerHTML = '<p class="empty-state">No rooms currently blocked</p>';
-        return;
-      }
-
-      let html = '';
-      blockedRooms.forEach(block => {
-        html += `
-          <div class="card">
-            <h4>Room ${block.room_number}</h4>
-            <p><strong>Period:</strong> ${this.formatDate(block.block_start_date)} to ${this.formatDate(block.block_end_date)}</p>
-            <p><strong>Reason:</strong> ${block.reason}</p>
-            ${block.notes ? `<p><strong>Notes:</strong> ${block.notes}</p>` : ''}
-            <button class="btn-secondary" onclick="app.unblockRoom(${block.room_number})">Unblock Room</button>
-          </div>
-        `;
-      });
-
-      container.innerHTML = html;
-    } catch (error) {
-      console.error('Error loading blocked rooms:', error);
-    }
-  }
-
-  async unblockRoom(roomNumber) {
-    try {
-      const result = await window.hotelAPI.unblockRoom(roomNumber);
-      
+    // MMT form
+    document.getElementById('mmtForm')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const data = {
+        mmtBookingId: document.getElementById('mmtBookingId').value,
+        roomNumber: parseInt(document.getElementById('mmtRoom').value),
+        guestName: document.getElementById('mmtGuestName').value,
+        contact: document.getElementById('mmtContact').value,
+        checkinDatetime: document.getElementById('mmtCheckin').value,
+        expectedCheckout: document.getElementById('mmtCheckout').value,
+        numberOfGuests: parseInt(document.getElementById('mmtGuests').value),
+        roomRate: parseFloat(document.getElementById('mmtRate').value),
+        specialNotes: document.getElementById('mmtNotes').value
+      };
+      const result = await window.hotelAPI.importMMTBooking(data);
       if (result.success) {
-        this.showNotification('Room unblocked successfully!', 'success');
+        this.toast('MMT booking imported!', 'success');
+        document.getElementById('mmtForm').reset();
         await this.refreshDashboard();
-        await this.loadBlockedRoomsList();
-      }
-    } catch (error) {
-      console.error('Error unblocking room:', error);
-      this.showNotification('Error unblocking room', 'error');
-    }
-  }
+        await this.loadMMTBookingsList();
+      } else this.toast(result.error || 'Error importing', 'error');
+    });
 
-  async loadServiceQueue() {
-    try {
-      const queue = await window.hotelAPI.getServiceQueue();
-      const container = document.getElementById('serviceQueue');
-      
-      if (queue.length === 0) {
-        container.innerHTML = '<p class="empty-state">No rooms in service queue</p>';
-        return;
-      }
-
-      let html = '';
-      queue.forEach(item => {
-        const checkoutTime = new Date(item.checkout_datetime);
-        const now = new Date();
-        const elapsed = Math.floor((now - checkoutTime) / 1000 / 60); // minutes
-        
-        let status = 'needs_service';
-        let statusText = 'Needs Service';
-        let actions = `<button class="btn-start" onclick="app.startService(${item.room_number})">Start Cleaning</button>`;
-        
-        if (item.service_start_datetime && !item.service_complete_datetime) {
-          status = 'under_cleaning';
-          statusText = 'Cleaning in Progress';
-          const serviceStart = new Date(item.service_start_datetime);
-          const duration = Math.floor((now - serviceStart) / 1000 / 60);
-          actions = `
-            <span style="color: #3498db; font-weight: 600;">In progress (${duration} min)</span>
-            <button class="btn-complete" onclick="app.completeService(${item.room_number})">Mark Complete</button>
-          `;
-        }
-
-        html += `
-          <div class="service-item">
-            <div class="service-info">
-              <h4>Room ${item.room_number}</h4>
-              <p><strong>Status:</strong> <span style="color: ${status === 'needs_service' ? '#f39c12' : '#3498db'}">${statusText}</span></p>
-              <p><strong>Checkout Time:</strong> ${this.formatDateTime(item.checkout_datetime)} (${elapsed} min ago)</p>
-              ${item.service_start_datetime ? `<p><strong>Service Started:</strong> ${this.formatDateTime(item.service_start_datetime)}</p>` : ''}
-            </div>
-            <div class="service-actions">
-              ${actions}
-            </div>
-          </div>
-        `;
-      });
-
-      container.innerHTML = html;
-    } catch (error) {
-      console.error('Error loading service queue:', error);
-    }
-  }
-
-  async startService(roomNumber) {
-    try {
-      const result = await window.hotelAPI.startRoomService(roomNumber);
-      
+    // Add inventory item form
+    document.getElementById('addItemForm')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const data = {
+        name: document.getElementById('newItemName').value,
+        category: document.getElementById('newItemCategory').value,
+        unit: document.getElementById('newItemUnit').value,
+        minimumStock: parseInt(document.getElementById('newItemMin').value)
+      };
+      const result = await window.hotelAPI.addInventoryItem(data);
       if (result.success) {
-        this.showNotification('Service started', 'success');
-        await this.loadServiceQueue();
-        await this.refreshDashboard();
-      }
-    } catch (error) {
-      console.error('Error starting service:', error);
-      this.showNotification('Error starting service', 'error');
-    }
-  }
+        this.toast('Item added to inventory!', 'success');
+        document.getElementById('addItemForm').reset();
+        await this.loadInventoryOverview();
+        await this.loadInventoryItems();
+      } else this.toast(result.error || 'Error', 'error');
+    });
 
-  async completeService(roomNumber) {
-    try {
-      const result = await window.hotelAPI.completeRoomService(roomNumber);
-      
-      if (result.success) {
-        this.showNotification('Service completed!', 'success');
-        await this.loadServiceQueue();
-        await this.refreshDashboard();
-        await this.loadTodaysActivity();
-      }
-    } catch (error) {
-      console.error('Error completing service:', error);
-      this.showNotification('Error completing service', 'error');
-    }
-  }
+    // Guest search on enter
+    document.getElementById('guestSearch')?.addEventListener('keypress', e => {
+      if (e.key === 'Enter') this.searchGuests();
+    });
+  },
 
-  async loadAllGuests() {
-    try {
-      const guests = await window.hotelAPI.getAllGuests();
-      const container = document.getElementById('guestsList');
-      
-      if (guests.length === 0) {
-        container.innerHTML = '<p class="empty-state">No guests in database</p>';
-        return;
-      }
+  async loadAvailableRoomsForBooking() {
+    const ci = document.getElementById('bkCheckin')?.value;
+    const co = document.getElementById('bkCheckout')?.value;
+    const sel = document.getElementById('bkRoom');
+    if (!ci || !co || !sel) return;
+    const rooms = await window.hotelAPI.getAvailableRoomsForDates(ci.split('T')[0], co);
+    sel.innerHTML = rooms.length
+      ? `<option value="">Select room...</option>` + rooms.map(r => `<option value="${r.room_number}">Room ${r.room_number} (₹${r.base_rate}/night)</option>`).join('')
+      : `<option value="">No rooms available for these dates</option>`;
+  },
 
-      let html = '';
-      guests.forEach(guest => {
-        html += `
-          <div class="guest-item">
-            <div class="guest-name">${guest.name}</div>
-            <div class="guest-details">
-              <span>📞 ${guest.contact}</span>
-              <span>🏨 ${guest.total_visits} visit${guest.total_visits > 1 ? 's' : ''}</span>
-              <span>💰 ₹${(guest.total_spent || 0).toFixed(0)}</span>
-              ${guest.last_visit ? `<span>Last: ${this.formatDate(guest.last_visit)}</span>` : ''}
-            </div>
-          </div>
-        `;
-      });
+  async loadAvailableRoomsForWalkin() {
+    const rooms = await window.hotelAPI.getAllRooms();
+    const available = rooms.filter(r => r.status === 'available');
+    const sel = document.getElementById('wiRoom');
+    sel.innerHTML = available.length
+      ? available.map(r => `<option value="${r.room_number}">Room ${r.room_number} (₹${r.base_rate}/night)</option>`).join('')
+      : `<option value="">No rooms available</option>`;
+  },
 
-      container.innerHTML = html;
-    } catch (error) {
-      console.error('Error loading guests:', error);
-    }
-  }
-
-  async searchGuests() {
-    const searchTerm = document.getElementById('guestSearch').value;
-    
-    if (!searchTerm) {
-      await this.loadAllGuests();
+  async loadTodaysArrivals() {
+    const arrivals = await window.hotelAPI.getTodaysArrivals();
+    const el = document.getElementById('arrivalsList');
+    if (!arrivals.length) {
+      el.innerHTML = `<div class="empty-state"><span class="empty-icon">📭</span><p>No arrivals expected today</p></div>`;
       return;
     }
-
-    try {
-      const guests = await window.hotelAPI.searchGuests(searchTerm);
-      const container = document.getElementById('guestsList');
-      
-      if (guests.length === 0) {
-        container.innerHTML = '<p class="empty-state">No guests found</p>';
-        return;
-      }
-
-      let html = '';
-      guests.forEach(guest => {
-        html += `
-          <div class="guest-item">
-            <div class="guest-name">${guest.name}</div>
-            <div class="guest-details">
-              <span>📞 ${guest.contact}</span>
-              <span>🏨 ${guest.total_visits} visit${guest.total_visits > 1 ? 's' : ''}</span>
-              <span>💰 ₹${(guest.total_spent || 0).toFixed(0)}</span>
-              ${guest.last_visit ? `<span>Last: ${this.formatDate(guest.last_visit)}</span>` : ''}
-            </div>
+    el.innerHTML = arrivals.map(b => `
+      <div class="arrival-card ${b.booking_source === 'MakeMyTrip' ? 'mmt' : ''}">
+        <div class="arrival-room">${b.room_number}</div>
+        <div class="arrival-info">
+          <div class="arrival-name">${b.guest_name}</div>
+          <div class="arrival-meta">
+            <span>📞 ${b.contact}</span>
+            <span>📅 ${this.formatDate(b.checkin_datetime)}</span>
+            <span>${this.formatSource(b.booking_source)}</span>
+            ${b.email ? `<span>✉️ ${b.email}</span>` : ''}
           </div>
-        `;
+        </div>
+        <div class="arrival-actions">
+          <button class="btn-success" onclick="app.checkinFromReservation(${b.id},${b.room_number})">✅ Check In</button>
+          <button class="btn-danger btn-sm" onclick="app.cancelReservation(${b.id})">✕ Cancel</button>
+        </div>
+      </div>`).join('');
+  },
+
+  async checkinFromReservation(bookingId, roomNumber) {
+    if (!confirm(`Check in guest for Room ${roomNumber}?`)) return;
+    const result = await window.hotelAPI.checkinFromReservation(bookingId);
+    if (result.success) {
+      this.toast(`Room ${roomNumber} checked in!`, 'success');
+      await this.refreshDashboard();
+      await this.loadTodaysArrivals();
+    } else this.toast(result.error || 'Error', 'error');
+  },
+
+  async cancelReservation(bookingId) {
+    if (!confirm('Cancel this reservation?')) return;
+    const result = await window.hotelAPI.cancelReservation(bookingId);
+    if (result.success) {
+      this.toast('Reservation cancelled', 'info');
+      await this.refreshDashboard();
+      await this.loadTodaysArrivals();
+      await this.loadUpcomingBookings();
+    } else this.toast(result.error || 'Error', 'error');
+  },
+
+  async loadUpcomingBookings() {
+    const bookings = await window.hotelAPI.getUpcomingReservations(90);
+    const el = document.getElementById('upcomingList');
+    if (!bookings.length) {
+      el.innerHTML = `<div class="empty-state"><span class="empty-icon">📅</span><p>No upcoming reservations in the next 90 days</p></div>`;
+      return;
+    }
+    el.innerHTML = bookings.map(b => `
+      <div class="booking-row">
+        <div class="booking-room-badge">${b.room_number}</div>
+        <div class="booking-info">
+          <div class="booking-guest">${b.guest_name}
+            <span class="source-tag ${b.booking_source === 'MakeMyTrip' ? 'mmt' : b.booking_source === 'walk-in' ? 'walkin' : 'phone'}">
+              ${this.formatSource(b.booking_source)}
+            </span>
+          </div>
+          <div class="booking-dates">
+            <span>📞 ${b.contact}</span>
+            <span>📅 Check-in: ${this.formatDate(b.checkin_datetime)}</span>
+            <span>🚪 Check-out: ${this.formatDate(b.expected_checkout_date)}</span>
+            <span>💰 ₹${this.formatMoney(b.room_rate)}/night</span>
+          </div>
+        </div>
+        <div class="booking-actions">
+          <button class="btn-success btn-sm" onclick="app.checkinFromReservation(${b.id},${b.room_number})">Check In</button>
+          <button class="btn-danger btn-sm" onclick="app.cancelReservation(${b.id})">Cancel</button>
+        </div>
+      </div>`).join('');
+  },
+
+  // ─── CALENDAR ───
+  calendarOffset: 0,
+  async loadBookingCalendar() {
+    const now = new Date();
+    now.setDate(now.getDate() + this.calendarOffset * 14);
+    const startDate = new Date(now);
+    const endDate = new Date(now);
+    endDate.setDate(endDate.getDate() + 14);
+
+    const days = [];
+    for (let d = new Date(startDate); d < endDate; d.setDate(d.getDate()+1)) {
+      days.push(new Date(d));
+    }
+
+    const s = startDate.toISOString().split('T')[0];
+    const e = endDate.toISOString().split('T')[0];
+    const bookings = await window.hotelAPI.getCalendarData(s, e);
+    const rooms = [101,102,103,104,105,106,107,108,109,110];
+    const today = new Date().toISOString().split('T')[0];
+
+    const colCount = days.length + 1;
+    const monthLabel = startDate.toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+
+    let html = `
+      <div class="calendar-wrapper">
+        <div class="calendar-header">
+          <button class="cal-nav" onclick="app.calendarOffset--;app.loadBookingCalendar()">◀</button>
+          <h3>📅 ${monthLabel} — 14 Day View</h3>
+          <button class="cal-nav" onclick="app.calendarOffset++;app.loadBookingCalendar()">▶</button>
+        </div>
+        <div class="calendar-grid">
+          <div class="cal-header-row" style="grid-template-columns:80px repeat(${days.length},1fr)">
+            <div class="cal-header-cell">Room</div>
+            ${days.map(d => {
+              const ds = d.toISOString().split('T')[0];
+              return `<div class="cal-header-cell ${ds===today?'cal-today':''}">${d.toLocaleDateString('en-IN',{day:'numeric',month:'short'})}</div>`;
+            }).join('')}
+          </div>`;
+
+    rooms.forEach(room => {
+      html += `<div class="cal-room-row" style="grid-template-columns:80px repeat(${days.length},1fr)">
+        <div class="cal-room-label">🏨 ${room}</div>`;
+      days.forEach(d => {
+        const ds = d.toISOString().split('T')[0];
+        const booking = bookings.find(b => b.room_number === room &&
+          ds >= b.checkin_datetime.split('T')[0] &&
+          ds < b.expected_checkout_date);
+        html += `<div class="cal-cell ${ds===today?'cal-today':''}">
+          ${booking ? `<div class="cal-booking ${booking.status}">${booking.guest_name.split(' ')[0]}</div>` : ''}
+        </div>`;
       });
+      html += `</div>`;
+    });
 
-      container.innerHTML = html;
-    } catch (error) {
-      console.error('Error searching guests:', error);
+    html += `</div></div>`;
+    document.getElementById('calendarContainer').innerHTML = html;
+  },
+
+  // ─── CHECKOUT ───
+  async loadOccupiedRoomsForCheckout() {
+    const rooms = await window.hotelAPI.getAllRooms();
+    const occupied = rooms.filter(r => r.status === 'occupied');
+    const sel = document.getElementById('coRoomSelect');
+    sel.innerHTML = `<option value="">Select occupied room...</option>` +
+      occupied.map(r => `<option value="${r.room_number}">Room ${r.room_number}</option>`).join('');
+  },
+
+  async loadCheckoutDetails() {
+    const roomNum = document.getElementById('coRoomSelect').value;
+    if (!roomNum) { document.getElementById('coDetails').style.display = 'none'; return; }
+    const room = await window.hotelAPI.getRoomDetails(parseInt(roomNum));
+    if (!room?.booking) return;
+    const b = room.booking;
+    document.getElementById('coBookingId').value = b.id;
+    document.getElementById('coRoomNumber').value = roomNum;
+    document.getElementById('coGuestInfo').innerHTML = `
+      <h3>👤 ${b.guest_name}</h3>
+      <div style="display:flex;gap:2rem;margin-top:0.5rem;font-size:0.875rem;color:var(--text-muted)">
+        <span>📞 ${b.contact}</span>
+        <span>📅 Checked in: ${this.formatDate(b.checkin_datetime)}</span>
+        <span>🏨 Room ${roomNum}</span>
+        <span>👥 ${b.number_of_guests} guest(s)</span>
+      </div>`;
+    const charges = b.charges || [];
+    const total = b.totalCharges || 0;
+    document.getElementById('coBilling').innerHTML = `
+      <h3>💰 Bill Summary</h3>
+      <table class="billing-table">
+        <thead><tr><th>Category</th><th>Description</th><th>Amount</th></tr></thead>
+        <tbody>${charges.map(c => `<tr><td>${c.category}</td><td>${c.description||'-'}</td><td>₹${this.formatMoney(c.amount)}</td></tr>`).join('')}</tbody>
+      </table>
+      <div class="billing-total">Total: ₹${this.formatMoney(total)}</div>`;
+    document.getElementById('coDetails').style.display = 'block';
+  },
+
+  // ─── CHARGES ───
+  async loadOccupiedRoomsForCharges() {
+    const rooms = await window.hotelAPI.getAllRooms();
+    const occupied = rooms.filter(r => r.status === 'occupied');
+    const sel = document.getElementById('chRoom');
+    sel.innerHTML = `<option value="">Select room...</option>` +
+      occupied.map(r => `<option value="${r.room_number}">Room ${r.room_number}</option>`).join('');
+  },
+
+  async loadGuestForCharges() {
+    const roomNum = document.getElementById('chRoom').value;
+    const el = document.getElementById('chGuestInfo');
+    if (!roomNum) { el.style.display = 'none'; return; }
+    const room = await window.hotelAPI.getRoomDetails(parseInt(roomNum));
+    if (room?.booking) {
+      el.innerHTML = `👤 ${room.booking.guest_name} · 📞 ${room.booking.contact}`;
+      el.style.display = 'block';
     }
-  }
+  },
 
-  async loadTodaysActivity() {
-    try {
-      const activity = await window.hotelAPI.getTodaysActivity();
-      
-      // Departures
-      const departuresContainer = document.getElementById('todayDepartures');
-      if (activity.expectedDepartures.length === 0) {
-        departuresContainer.innerHTML = '<p class="empty-state">No departures today</p>';
-      } else {
-        let html = '';
-        activity.expectedDepartures.forEach(booking => {
-          html += `
-            <div class="activity-item">
-              <strong>Room ${booking.room_number}</strong>
-              ${booking.guest_name}<br>
-              ${this.formatTime(booking.expected_checkout_date)}
-            </div>
-          `;
-        });
-        departuresContainer.innerHTML = html;
-      }
+  // ─── SERVICE ───
+  async loadServiceQueue() {
+    const queue = await window.hotelAPI.getServiceQueue();
+    const el = document.getElementById('serviceQueue');
+    if (!queue.length) {
+      el.innerHTML = `<div class="empty-state"><span class="empty-icon">✨</span><p>All rooms are clean! No service required.</p></div>`;
+      return;
+    }
+    el.innerHTML = queue.map(s => {
+      const isStarted = !!s.service_start_datetime;
+      const statusClass = isStarted ? 'service-cleaning' : 'service-needs';
+      const duration = s.service_start_datetime
+        ? `Started ${this.timeAgo(s.service_start_datetime)}`
+        : `Checkout: ${this.formatDate(s.checkout_datetime)}`;
+      return `
+        <div class="service-card">
+          <div class="service-room-num ${statusClass}">${s.room_number}</div>
+          <div class="service-info">
+            <div class="service-status-text ${isStarted ? 'tx-add' : 'tx-deduct'}">${isStarted ? '🔧 Under Cleaning' : '🧹 Needs Service'}</div>
+            <div class="service-time">${duration}</div>
+          </div>
+          <div class="service-actions">
+            ${!isStarted ? `<button class="btn-primary btn-sm" onclick="app.startService(${s.room_number})">▶ Start</button>` : ''}
+            ${isStarted ? `<button class="btn-success btn-sm" onclick="app.completeService(${s.room_number})">✅ Done</button>` : ''}
+          </div>
+        </div>`;
+    }).join('');
+  },
 
-      // Arrivals
-      const arrivalsContainer = document.getElementById('todayArrivals');
-      if (activity.expectedArrivals.length === 0) {
-        arrivalsContainer.innerHTML = '<p class="empty-state">No arrivals today</p>';
-      } else {
-        let html = '';
-        activity.expectedArrivals.forEach(booking => {
-          html += `
-            <div class="activity-item">
-              <strong>Room ${booking.room_number}</strong>
-              ${booking.guest_name}<br>
-              ${this.formatTime(booking.checkin_datetime)}
-            </div>
-          `;
-        });
-        arrivalsContainer.innerHTML = html;
-      }
+  async startService(roomNumber) {
+    const result = await window.hotelAPI.startRoomService(roomNumber);
+    if (result.success) { this.toast(`Room ${roomNumber} cleaning started!`, 'info'); await this.loadServiceQueue(); await this.refreshDashboard(); }
+  },
 
-      // Service Alerts
-      const alertsContainer = document.getElementById('alerts');
-      if (activity.serviceAlerts.length === 0) {
-        alertsContainer.innerHTML = '<p class="empty-state">No alerts</p>';
-      } else {
-        let html = '';
-        activity.serviceAlerts.forEach(alert => {
-          const checkoutTime = new Date(alert.checkout_datetime);
-          const now = new Date();
-          const elapsed = Math.floor((now - checkoutTime) / 1000 / 60 / 60); // hours
-          
-          if (elapsed > 2) {
-            html += `
-              <div class="activity-item alert">
-                <strong>⚠️ Room ${alert.room_number}</strong>
-                Service overdue by ${elapsed} hours
+  async completeService(roomNumber) {
+    const result = await window.hotelAPI.completeRoomService(roomNumber);
+    if (result.success) { this.toast(`Room ${roomNumber} is ready!`, 'success'); await this.loadServiceQueue(); await this.refreshDashboard(); }
+  },
+
+  // ─── INVENTORY ───
+  async loadInventoryOverview() {
+    const items = await window.hotelAPI.getAllInventory();
+    const categories = ['Toiletries', 'Linen', 'Minibar', 'Cleaning'];
+    const lowStock = await window.hotelAPI.getLowStockItems();
+
+    let html = '';
+    if (lowStock.length) {
+      html += `<div class="info-banner alert" style="margin-bottom:1.5rem">
+        ⚠️ <strong>${lowStock.length} item(s) at or below minimum stock!</strong> Check the Reorder tab.
+      </div>`;
+    }
+
+    categories.forEach(cat => {
+      const catItems = items.filter(i => i.category === cat);
+      if (!catItems.length) return;
+      html += `<div class="inv-category-section">
+        <div class="inv-category-title">${this.getCategoryIcon(cat)} ${cat}</div>
+        <div class="inv-grid">
+          ${catItems.map(item => {
+            const pct = Math.min(100, Math.round((item.current_stock / Math.max(item.minimum_stock * 2, 1)) * 100));
+            const level = item.current_stock <= item.minimum_stock ? (item.current_stock <= item.minimum_stock * 0.5 ? 'critical' : 'low') : 'ok';
+            return `
+              <div class="inv-item-card ${level}">
+                <div class="inv-item-name">${item.name}</div>
+                <div class="inv-stock-row">
+                  <span class="inv-stock-num ${level}">${item.current_stock}</span>
+                  <span class="inv-unit">${item.unit}</span>
+                </div>
+                <div class="inv-progress"><div class="inv-progress-bar ${level}" style="width:${pct}%"></div></div>
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <span class="inv-min">Min: ${item.minimum_stock}</span>
+                  ${level !== 'ok' ? `<span class="inv-low-badge">${level === 'critical' ? '🔴 Critical' : '🟠 Low'}</span>` : ''}
+                </div>
+              </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+    });
+
+    document.getElementById('inventoryOverview').innerHTML = html;
+  },
+
+  async loadInventoryItems() {
+    const items = await window.hotelAPI.getAllInventory();
+    const catFilter = document.getElementById('invCatFilter')?.value || 'all';
+    const filtered = catFilter === 'all' ? items : items.filter(i => i.category === catFilter);
+    const sel = document.getElementById('invItem');
+    if (sel) sel.innerHTML = filtered.map(i => `<option value="${i.id}">${i.name} (${i.category}) — ${i.current_stock} ${i.unit}</option>`).join('');
+
+    // History filter
+    const histSel = document.getElementById('invHistoryFilter');
+    if (histSel) {
+      histSel.innerHTML = `<option value="">All Items</option>` +
+        items.map(i => `<option value="${i.id}">${i.name}</option>`).join('');
+    }
+  },
+
+  filterInventoryItems() { this.loadInventoryItems(); },
+
+  async handleStockChange() {
+    const itemId = parseInt(document.getElementById('invItem').value);
+    const action = document.getElementById('invAction').value;
+    const qty = parseInt(document.getElementById('invQty').value);
+    const notes = document.getElementById('invNotes').value;
+    if (!itemId || !qty || qty < 1) return this.toast('Please select item and quantity', 'error');
+    const data = { itemId, quantity: qty, notes };
+    const result = action === 'add'
+      ? await window.hotelAPI.addStock(data)
+      : await window.hotelAPI.deductStock(data);
+    if (result.success) {
+      this.toast(`Stock ${action === 'add' ? 'added' : 'deducted'}! New balance: ${result.newBalance}`, 'success');
+      document.getElementById('invQty').value = '';
+      document.getElementById('invNotes').value = '';
+      await this.loadInventoryOverview();
+      await this.loadInventoryItems();
+      await this.loadReorderList();
+    } else this.toast(result.error || 'Error', 'error');
+  },
+
+  async loadInventoryHistory() {
+    const itemId = document.getElementById('invHistoryFilter')?.value || '';
+    const txns = await window.hotelAPI.getInventoryTransactions(itemId ? parseInt(itemId) : null, 50);
+    const el = document.getElementById('inventoryHistory');
+    if (!txns.length) {
+      el.innerHTML = `<div class="empty-state"><span class="empty-icon">📋</span><p>No transactions yet</p></div>`;
+      return;
+    }
+    el.innerHTML = `
+      <div class="history-table">
+        <table>
+          <thead><tr><th>Date</th><th>Item</th><th>Action</th><th>Quantity</th><th>Balance</th><th>Notes</th></tr></thead>
+          <tbody>${txns.map(t => `
+            <tr>
+              <td>${this.formatDate(t.created_at)}</td>
+              <td>${t.item_name}</td>
+              <td><span class="${t.action === 'add' ? 'tx-add' : 'tx-deduct'}">${t.action === 'add' ? '➕ Add' : '➖ Deduct'}</span></td>
+              <td class="${t.action === 'add' ? 'tx-add' : 'tx-deduct'}">${t.action === 'add' ? '+' : '-'}${t.quantity} ${t.unit}</td>
+              <td>${t.balance} ${t.unit}</td>
+              <td style="color:var(--text-muted)">${t.notes || '-'}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+  },
+
+  async loadReorderList() {
+    const items = await window.hotelAPI.getLowStockItems();
+    const el = document.getElementById('reorderList');
+    if (!el) return;
+    if (!items.length) {
+      el.innerHTML = `<div class="empty-state"><span class="empty-icon">✅</span><p>All items are well stocked!</p></div>`;
+      return;
+    }
+    el.innerHTML = `
+      <div class="info-banner alert" style="margin-bottom:1rem">⚠️ ${items.length} items need restocking</div>
+      <button class="btn-secondary" style="margin-bottom:1rem" onclick="app.exportData('reorder')">📤 Export Reorder List</button>
+      ${items.map(item => {
+        const needed = Math.max(0, item.minimum_stock * 2 - item.current_stock);
+        return `
+          <div class="reorder-card">
+            <div class="reorder-info">
+              <div class="reorder-name">${item.name} <span style="font-size:0.75rem;color:var(--text-muted)">${item.category}</span></div>
+              <div class="reorder-stats">
+                <span>Current: <strong>${item.current_stock} ${item.unit}</strong></span>
+                <span>Minimum: <strong>${item.minimum_stock} ${item.unit}</strong></span>
               </div>
-            `;
-          }
-        });
-        
-        if (html === '') {
-          alertsContainer.innerHTML = '<p class="empty-state">No alerts</p>';
-        } else {
-          alertsContainer.innerHTML = html;
-        }
-      }
-    } catch (error) {
-      console.error('Error loading today\'s activity:', error);
+            </div>
+            <div class="reorder-need">Order ${needed}+ ${item.unit}</div>
+          </div>`;
+      }).join('')}`;
+  },
+
+  // ─── BLOCK ROOMS ───
+  async loadAvailableRoomsForBlock() {
+    const rooms = await window.hotelAPI.getAllRooms();
+    const available = rooms.filter(r => r.status === 'available');
+    const sel = document.getElementById('blRoom');
+    sel.innerHTML = available.map(r => `<option value="${r.room_number}">Room ${r.room_number}</option>`).join('');
+  },
+
+  async loadBlockedRooms() {
+    const blocked = await window.hotelAPI.getBlockedRooms();
+    const el = document.getElementById('blockedRoomsList');
+    if (!blocked.length) {
+      el.innerHTML = `<div class="empty-state"><span class="empty-icon">🔓</span><p>No rooms currently blocked</p></div>`;
+      return;
     }
-  }
+    el.innerHTML = blocked.map(b => `
+      <div class="booking-row">
+        <div class="booking-room-badge" style="background:var(--red-light);color:var(--red)">${b.room_number}</div>
+        <div class="booking-info">
+          <div class="booking-guest">${b.reason}</div>
+          <div class="booking-dates">
+            <span>📅 ${this.formatDate(b.block_start_date)} → ${this.formatDate(b.block_end_date)}</span>
+            ${b.notes ? `<span>📝 ${b.notes}</span>` : ''}
+          </div>
+        </div>
+        <button class="btn-secondary btn-sm" onclick="app.unblockRoom(${b.room_number})">🔓 Unblock</button>
+      </div>`).join('');
+  },
 
-  populateMonthYearSelectors() {
-    const currentDate = new Date();
-    const currentMonth = currentDate.getMonth() + 1;
-    const currentYear = currentDate.getFullYear();
+  async unblockRoom(roomNumber) {
+    if (!confirm(`Unblock room ${roomNumber}?`)) return;
+    const result = await window.hotelAPI.unblockRoom(roomNumber);
+    if (result.success) {
+      this.toast(`Room ${roomNumber} unblocked!`, 'success');
+      await this.refreshDashboard();
+      await this.loadBlockedRooms();
+    }
+  },
 
-    const monthSelectors = ['revenueMonth', 'guestMonth', 'roomMonth', 'housekeepingMonth'];
-    monthSelectors.forEach(id => {
-      const select = document.getElementById(id);
-      for (let i = 1; i <= 12; i++) {
-        const option = document.createElement('option');
-        option.value = i;
-        option.textContent = new Date(2000, i - 1).toLocaleString('default', { month: 'long' });
-        if (i === currentMonth) option.selected = true;
-        select.appendChild(option);
+  // ─── GUESTS ───
+  async loadGuests() {
+    const guests = await window.hotelAPI.getAllGuests();
+    this.renderGuests(guests);
+  },
+
+  async searchGuests() {
+    const term = document.getElementById('guestSearch').value.trim();
+    const guests = term ? await window.hotelAPI.searchGuests(term) : await window.hotelAPI.getAllGuests();
+    this.renderGuests(guests);
+  },
+
+  renderGuests(guests) {
+    const el = document.getElementById('guestsList');
+    if (!guests.length) {
+      el.innerHTML = `<div class="empty-state"><span class="empty-icon">👥</span><p>No guests found</p></div>`;
+      return;
+    }
+    el.innerHTML = guests.map(g => `
+      <div class="guest-row">
+        <div class="guest-avatar">${g.name.charAt(0).toUpperCase()}</div>
+        <div style="flex:1">
+          <div class="guest-name-text">${g.name} ${g.total_visits > 1 ? `<span style="font-size:0.7rem;background:var(--purple-light);color:var(--purple);padding:2px 6px;border-radius:20px;font-weight:700">⭐ Repeat</span>` : ''}</div>
+          <div class="guest-meta">
+            <span>📞 ${g.contact}</span>
+            ${g.email ? `<span>✉️ ${g.email}</span>` : ''}
+            <span>🏨 ${g.total_visits} visit(s)</span>
+            <span>💰 ₹${this.formatMoney(g.total_spent || 0)} total</span>
+            ${g.last_visit ? `<span>Last: ${this.formatDate(g.last_visit)}</span>` : ''}
+          </div>
+        </div>
+        <div class="guest-badge">₹${this.formatMoney(g.total_spent || 0)}</div>
+      </div>`).join('');
+  },
+
+  // ─── MMT ───
+  async loadMMTView() {
+    await this.loadAvailableRoomsForMMT();
+    await this.loadMMTLastCheck();
+    await this.loadMMTBookingsList();
+  },
+
+  async loadAvailableRoomsForMMT() {
+    const rooms = await window.hotelAPI.getAllRooms();
+    const available = rooms.filter(r => r.status === 'available');
+    const sel = document.getElementById('mmtRoom');
+    sel.innerHTML = available.map(r => `<option value="${r.room_number}">Room ${r.room_number}</option>`).join('');
+  },
+
+  async loadMMTLastCheck() {
+    const stats = await window.hotelAPI.getDashboardStats();
+    const el = document.getElementById('mmtLastCheck');
+    if (stats.lastMmtCheck) {
+      const diff = Math.round((Date.now() - new Date(stats.lastMmtCheck)) / 60000);
+      el.innerHTML = `⏰ Last checked: <strong>${diff < 1 ? 'Just now' : diff + ' min ago'}</strong> — Remember to check MMT every 15 minutes!`;
+      el.className = diff > 15 ? 'info-banner warning' : 'info-banner success';
+    }
+  },
+
+  async checkMMTNow() {
+    await window.hotelAPI.updateMMTSyncLog();
+    this.toast('Marked as checked!', 'success');
+    await this.loadMMTLastCheck();
+  },
+
+  async loadMMTBookingsList() {
+    const bookings = await window.hotelAPI.getMMTBookings();
+    const el = document.getElementById('mmtBookingsList');
+    if (!bookings.length) {
+      el.innerHTML = `<div class="empty-state"><span class="empty-icon">📭</span><p>No MMT bookings imported yet</p></div>`;
+      return;
+    }
+    el.innerHTML = bookings.map(b => `
+      <div class="booking-row">
+        <div class="booking-room-badge" style="background:#fff1eb;color:#ff6b35">${b.room_number}</div>
+        <div class="booking-info">
+          <div class="booking-guest">${b.guest_name} <span class="source-tag mmt">MMT ${b.mmt_booking_id ? '· '+b.mmt_booking_id : ''}</span></div>
+          <div class="booking-dates">
+            <span>📞 ${b.contact}</span>
+            <span>📅 ${this.formatDate(b.checkin_datetime)} → ${this.formatDate(b.expected_checkout_date)}</span>
+            <span class="source-tag ${b.status === 'active' ? 'walkin' : b.status === 'reserved' ? 'phone' : ''}">${b.status}</span>
+          </div>
+        </div>
+      </div>`).join('');
+  },
+
+  startMMTReminder() {
+    setInterval(async () => {
+      const stats = await window.hotelAPI.getDashboardStats();
+      if (stats.lastMmtCheck) {
+        const diff = Math.round((Date.now() - new Date(stats.lastMmtCheck)) / 60000);
+        if (diff >= 15) this.toast('⏰ Check MakeMyTrip for new bookings!', 'info');
       }
-    });
+    }, 15 * 60 * 1000);
+  },
 
-    const yearSelectors = ['revenueYear', 'guestYear', 'roomYear', 'housekeepingYear'];
-    yearSelectors.forEach(id => {
-      const select = document.getElementById(id);
-      for (let i = currentYear - 2; i <= currentYear; i++) {
-        const option = document.createElement('option');
-        option.value = i;
-        option.textContent = i;
-        if (i === currentYear) option.selected = true;
-        select.appendChild(option);
-      }
+  // ─── ANALYTICS ───
+  populateAnalyticsDropdowns() {
+    const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const now = new Date();
+    const ids = [['revMonth','revYear'],['gaMonth','gaYear'],['raMonth','raYear'],['hkMonth','hkYear']];
+    ids.forEach(([mId, yId]) => {
+      const mSel = document.getElementById(mId);
+      const ySel = document.getElementById(yId);
+      if (!mSel || !ySel) return;
+      months.forEach((m, i) => { const o = document.createElement('option'); o.value = i+1; o.textContent = m; if (i === now.getMonth()) o.selected = true; mSel.appendChild(o); });
+      for (let y = now.getFullYear(); y >= now.getFullYear()-2; y--) { const o = document.createElement('option'); o.value = y; o.textContent = y; ySel.appendChild(o); }
     });
-  }
+  },
+
+  switchAnalyticsTab(tab) {
+    document.querySelectorAll('#analyticsView .tab-btn').forEach((b,i) => {
+      const tabs = ['occupancy','revenue','guest','room','housekeeping'];
+      b.classList.toggle('active', tabs[i] === tab);
+    });
+    document.querySelectorAll('.analytics-pane').forEach(p => p.classList.remove('active'));
+    document.getElementById(tab + 'Analytics').classList.add('active');
+    switch(tab) {
+      case 'occupancy': this.loadOccupancyAnalytics(); break;
+      case 'revenue': this.loadRevenueAnalytics(); break;
+      case 'guest': this.loadGuestAnalytics(); break;
+      case 'room': this.loadRoomPerformance(); break;
+      case 'housekeeping': this.loadHousekeepingMetrics(); break;
+    }
+  },
 
   async loadOccupancyAnalytics() {
-    const days = parseInt(document.getElementById('occupancyPeriod').value);
-    
-    try {
-      const data = await window.hotelAPI.getOccupancyAnalytics(days);
-      const container = document.getElementById('occupancyData');
-      
-      let html = `
-        <div class="analytics-grid">
-          <div class="analytics-card">
-            <h4>Average Occupancy</h4>
-            <div class="analytics-value">${data.averageOccupancy}%</div>
-          </div>
-          <div class="analytics-card">
-            <h4>Total Room Nights Sold</h4>
-            <div class="analytics-value">${data.totalRoomNightsSold}</div>
-          </div>
-        </div>
-
-        <div class="data-table">
-          <table>
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Rooms Occupied</th>
-                <th>Occupancy Rate</th>
-              </tr>
-            </thead>
-            <tbody>
-      `;
-
-      data.dailyData.forEach(day => {
-        const rate = Math.round((day.occupied_rooms / 10) * 100);
-        html += `
-          <tr>
-            <td>${this.formatDate(day.date)}</td>
-            <td>${day.occupied_rooms}/10</td>
-            <td>${rate}%</td>
-          </tr>
-        `;
-      });
-
-      html += `
-            </tbody>
-          </table>
-        </div>
-      `;
-
-      container.innerHTML = html;
-    } catch (error) {
-      console.error('Error loading occupancy analytics:', error);
-    }
-  }
+    const days = parseInt(document.getElementById('occPeriod').value);
+    const data = await window.hotelAPI.getOccupancyAnalytics(days);
+    document.getElementById('occupancyData').innerHTML = `
+      <div class="analytics-kpi-grid">
+        <div class="kpi-card"><div class="kpi-label">Average Occupancy</div><div class="kpi-value">${data.averageOccupancy}%</div></div>
+        <div class="kpi-card"><div class="kpi-label">Room Nights Sold</div><div class="kpi-value">${data.totalRoomNightsSold}</div></div>
+        <div class="kpi-card"><div class="kpi-label">Period</div><div class="kpi-value">${days}d</div><div class="kpi-sub">Days analyzed</div></div>
+      </div>
+      <div class="data-table">
+        <table><thead><tr><th>Date</th><th>Rooms Occupied</th><th>Occupancy %</th></tr></thead>
+        <tbody>${data.dailyData.map(d => `<tr><td>${this.formatDate(d.date)}</td><td>${d.occupied_rooms}</td><td>${Math.round((d.occupied_rooms/10)*100)}%</td></tr>`).join('')}
+        ${!data.dailyData.length ? '<tr><td colspan="3" style="text-align:center;color:var(--text-muted)">No data yet</td></tr>' : ''}
+        </tbody></table>
+      </div>`;
+  },
 
   async loadRevenueAnalytics() {
-    const month = parseInt(document.getElementById('revenueMonth').value);
-    const year = parseInt(document.getElementById('revenueYear').value);
-    
-    try {
-      const data = await window.hotelAPI.getRevenueAnalytics(month, year);
-      const container = document.getElementById('revenueData');
-      
-      let html = `
-        <div class="analytics-grid">
-          <div class="analytics-card">
-            <h4>Total Revenue</h4>
-            <div class="analytics-value">₹${data.totalRevenue.toLocaleString()}</div>
-          </div>
-          <div class="analytics-card">
-            <h4>Average per Booking</h4>
-            <div class="analytics-value">₹${data.averagePerBooking.toLocaleString()}</div>
-          </div>
-        </div>
-
-        <div class="data-table">
-          <table>
-            <thead>
-              <tr>
-                <th>Category</th>
-                <th>Amount</th>
-                <th>Percentage</th>
-              </tr>
-            </thead>
-            <tbody>
-      `;
-
-      data.revenueByCategory.forEach(cat => {
-        const percentage = ((cat.total / data.totalRevenue) * 100).toFixed(1);
-        html += `
-          <tr>
-            <td>${cat.category}</td>
-            <td>₹${cat.total.toLocaleString()}</td>
-            <td>${percentage}%</td>
-          </tr>
-        `;
-      });
-
-      html += `
-            </tbody>
-          </table>
-        </div>
-      `;
-
-      container.innerHTML = html;
-    } catch (error) {
-      console.error('Error loading revenue analytics:', error);
-    }
-  }
+    const m = parseInt(document.getElementById('revMonth').value);
+    const y = parseInt(document.getElementById('revYear').value);
+    const data = await window.hotelAPI.getRevenueAnalytics(m, y);
+    document.getElementById('revenueData').innerHTML = `
+      <div class="analytics-kpi-grid">
+        <div class="kpi-card"><div class="kpi-label">Total Revenue</div><div class="kpi-value">₹${this.formatMoney(data.totalRevenue)}</div></div>
+        <div class="kpi-card"><div class="kpi-label">Avg per Booking</div><div class="kpi-value">₹${this.formatMoney(data.averagePerBooking)}</div></div>
+        <div class="kpi-card"><div class="kpi-label">Top Source</div><div class="kpi-value">${data.sourceData[0]?.booking_source || 'N/A'}</div></div>
+      </div>
+      <div class="data-table" style="margin-bottom:1rem">
+        <table><thead><tr><th>Category</th><th>Revenue</th></tr></thead>
+        <tbody>${data.revenueByCategory.map(c => `<tr><td>${c.category}</td><td>₹${this.formatMoney(c.total)}</td></tr>`).join('')}
+        ${!data.revenueByCategory.length ? '<tr><td colspan="2" style="text-align:center;color:var(--text-muted)">No data yet</td></tr>' : ''}
+        </tbody></table>
+      </div>
+      <div class="data-table">
+        <table><thead><tr><th>Source</th><th>Bookings</th></tr></thead>
+        <tbody>${data.sourceData.map(s => `<tr><td>${this.formatSource(s.booking_source)}</td><td>${s.count}</td></tr>`).join('')}</tbody>
+      </table></div>`;
+  },
 
   async loadGuestAnalytics() {
-    const month = parseInt(document.getElementById('guestMonth').value);
-    const year = parseInt(document.getElementById('guestYear').value);
-    
-    try {
-      const data = await window.hotelAPI.getGuestAnalytics(month, year);
-      const container = document.getElementById('guestData');
-      
-      const repeatPercent = data.totalGuests > 0 ? ((data.repeatGuests / data.totalGuests) * 100).toFixed(1) : 0;
-      const newPercent = data.totalGuests > 0 ? ((data.newGuests / data.totalGuests) * 100).toFixed(1) : 0;
-
-      let html = `
-        <div class="analytics-grid">
-          <div class="analytics-card">
-            <h4>Total Guests</h4>
-            <div class="analytics-value">${data.totalGuests}</div>
-          </div>
-          <div class="analytics-card">
-            <h4>Repeat Guests</h4>
-            <div class="analytics-value">${data.repeatGuests}</div>
-            <div class="analytics-label">${repeatPercent}%</div>
-          </div>
-          <div class="analytics-card">
-            <h4>New Guests</h4>
-            <div class="analytics-value">${data.newGuests}</div>
-            <div class="analytics-label">${newPercent}%</div>
-          </div>
-          <div class="analytics-card">
-            <h4>Average Stay</h4>
-            <div class="analytics-value">${data.avgStay}</div>
-            <div class="analytics-label">nights</div>
-          </div>
-        </div>
-
-        <div class="card">
-          <h3>Top Repeat Guests</h3>
-          ${data.topGuests.length > 0 ? `
-            <ul>
-              ${data.topGuests.map(g => `<li>${g.name} - ${g.visits} visits</li>`).join('')}
-            </ul>
-          ` : '<p>No repeat guests this period</p>'}
-        </div>
-      `;
-
-      container.innerHTML = html;
-    } catch (error) {
-      console.error('Error loading guest analytics:', error);
-    }
-  }
+    const m = parseInt(document.getElementById('gaMonth').value);
+    const y = parseInt(document.getElementById('gaYear').value);
+    const data = await window.hotelAPI.getGuestAnalytics(m, y);
+    document.getElementById('guestData').innerHTML = `
+      <div class="analytics-kpi-grid">
+        <div class="kpi-card"><div class="kpi-label">Total Guests</div><div class="kpi-value">${data.totalGuests}</div></div>
+        <div class="kpi-card"><div class="kpi-label">Repeat Guests</div><div class="kpi-value">${data.repeatGuests}</div></div>
+        <div class="kpi-card"><div class="kpi-label">New Guests</div><div class="kpi-value">${data.newGuests}</div></div>
+        <div class="kpi-card"><div class="kpi-label">Avg Stay</div><div class="kpi-value">${data.avgStay}</div><div class="kpi-sub">nights</div></div>
+      </div>
+      <div class="data-table"><table><thead><tr><th>Top Guests</th><th>Visits</th></tr></thead>
+      <tbody>${data.topGuests.map(g => `<tr><td>${g.name}</td><td>${g.visits}</td></tr>`).join('')}
+      ${!data.topGuests.length ? '<tr><td colspan="2" style="text-align:center;color:var(--text-muted)">No data</td></tr>' : ''}
+      </tbody></table></div>`;
+  },
 
   async loadRoomPerformance() {
-    const month = parseInt(document.getElementById('roomMonth').value);
-    const year = parseInt(document.getElementById('roomYear').value);
-    
-    try {
-      const data = await window.hotelAPI.getRoomPerformance(month, year);
-      const container = document.getElementById('roomData');
-      
-      if (data.length === 0) {
-        container.innerHTML = '<p class="empty-state">No data for this period</p>';
-        return;
-      }
-
-      let html = `
-        <div class="data-table">
-          <table>
-            <thead>
-              <tr>
-                <th>Room</th>
-                <th>Bookings</th>
-                <th>Revenue</th>
-                <th>Avg Stay (nights)</th>
-              </tr>
-            </thead>
-            <tbody>
-      `;
-
-      data.forEach(room => {
-        html += `
-          <tr>
-            <td>Room ${room.room_number}</td>
-            <td>${room.bookings}</td>
-            <td>₹${room.revenue.toLocaleString()}</td>
-            <td>${room.avg_stay ? room.avg_stay.toFixed(1) : '-'}</td>
-          </tr>
-        `;
-      });
-
-      html += `
-            </tbody>
-          </table>
-        </div>
-      `;
-
-      container.innerHTML = html;
-    } catch (error) {
-      console.error('Error loading room performance:', error);
-    }
-  }
+    const m = parseInt(document.getElementById('raMonth').value);
+    const y = parseInt(document.getElementById('raYear').value);
+    const data = await window.hotelAPI.getRoomPerformance(m, y);
+    document.getElementById('roomData').innerHTML = `
+      <div class="data-table"><table>
+        <thead><tr><th>Room</th><th>Bookings</th><th>Revenue</th><th>Avg Stay</th></tr></thead>
+        <tbody>${data.map(r => `<tr><td>Room ${r.room_number}</td><td>${r.bookings}</td><td>₹${this.formatMoney(r.revenue)}</td><td>${r.avg_stay ? r.avg_stay.toFixed(1) + ' nights' : '-'}</td></tr>`).join('')}
+        ${!data.length ? '<tr><td colspan="4" style="text-align:center;color:var(--text-muted)">No data</td></tr>' : ''}
+        </tbody></table></div>`;
+  },
 
   async loadHousekeepingMetrics() {
-    const month = parseInt(document.getElementById('housekeepingMonth').value);
-    const year = parseInt(document.getElementById('housekeepingYear').value);
-    
-    try {
-      const data = await window.hotelAPI.getHousekeepingMetrics(month, year);
-      const container = document.getElementById('housekeepingData');
-      
-      let html = `
-        <div class="analytics-grid">
-          <div class="analytics-card">
-            <h4>Total Services</h4>
-            <div class="analytics-value">${data.totalServices}</div>
-          </div>
-          <div class="analytics-card">
-            <h4>Avg Duration</h4>
-            <div class="analytics-value">${data.avgDuration}</div>
-            <div class="analytics-label">minutes</div>
-          </div>
-          <div class="analytics-card">
-            <h4>Fastest</h4>
-            <div class="analytics-value">${data.minDuration}</div>
-            <div class="analytics-label">minutes</div>
-          </div>
-          <div class="analytics-card">
-            <h4>Slowest</h4>
-            <div class="analytics-value">${data.maxDuration}</div>
-            <div class="analytics-label">minutes</div>
-          </div>
-        </div>
-      `;
+    const m = parseInt(document.getElementById('hkMonth').value);
+    const y = parseInt(document.getElementById('hkYear').value);
+    const data = await window.hotelAPI.getHousekeepingMetrics(m, y);
+    document.getElementById('housekeepingData').innerHTML = `
+      <div class="analytics-kpi-grid">
+        <div class="kpi-card"><div class="kpi-label">Services Done</div><div class="kpi-value">${data.totalServices}</div></div>
+        <div class="kpi-card"><div class="kpi-label">Avg Duration</div><div class="kpi-value">${data.avgDuration}</div><div class="kpi-sub">minutes</div></div>
+        <div class="kpi-card"><div class="kpi-label">Fastest</div><div class="kpi-value">${data.minDuration}</div><div class="kpi-sub">minutes</div></div>
+        <div class="kpi-card"><div class="kpi-label">Slowest</div><div class="kpi-value">${data.maxDuration}</div><div class="kpi-sub">minutes</div></div>
+      </div>`;
+  },
 
-      if (data.byRoom && data.byRoom.length > 0) {
-        html += `
-          <div class="data-table">
-            <table>
-              <thead>
-                <tr>
-                  <th>Room</th>
-                  <th>Avg Duration (minutes)</th>
-                </tr>
-              </thead>
-              <tbody>
-        `;
-
-        data.byRoom.forEach(room => {
-          html += `
-            <tr>
-              <td>Room ${room.room_number}</td>
-              <td>${Math.round(room.avg_duration)}</td>
-            </tr>
-          `;
-        });
-
-        html += `
-              </tbody>
-            </table>
-          </div>
-        `;
-      }
-
-      container.innerHTML = html;
-    } catch (error) {
-      console.error('Error loading housekeeping metrics:', error);
-    }
-  }
-
-  switchTab(tabName) {
-    const parent = event.target.closest('.view');
-    const tabs = parent.querySelectorAll('.tab-btn');
-    const contents = parent.querySelectorAll('.tab-content');
-    
-    tabs.forEach(t => t.classList.remove('active'));
-    contents.forEach(c => c.classList.remove('active'));
-    
-    event.target.classList.add('active');
-    parent.querySelector(`#${tabName}`).classList.add('active');
-
-    if (tabName === 'blockedList') {
-      this.loadBlockedRoomsList();
-    }
-  }
-
-  switchAnalyticsTab(tabName) {
-    const tabs = document.querySelectorAll('#analyticsView .tab-btn');
-    const contents = document.querySelectorAll('#analyticsView .tab-content');
-    
-    tabs.forEach(t => t.classList.remove('active'));
-    contents.forEach(c => c.classList.remove('active'));
-    
-    event.target.classList.add('active');
-    document.getElementById(`${tabName}Analytics`).classList.add('active');
-
-    // Load data for the tab
-    if (tabName === 'occupancy') {
-      this.loadOccupancyAnalytics();
-    } else if (tabName === 'revenue') {
-      this.loadRevenueAnalytics();
-    } else if (tabName === 'guest') {
-      this.loadGuestAnalytics();
-    } else if (tabName === 'room') {
-      this.loadRoomPerformance();
-    } else if (tabName === 'housekeeping') {
-      this.loadHousekeepingMetrics();
-    }
-  }
-
+  // ─── SETTINGS ───
   async createBackup() {
-    try {
-      const result = await window.hotelAPI.createBackup();
-      
-      if (result.success) {
-        this.showNotification('Backup created successfully!', 'success');
-        document.getElementById('lastBackup').textContent = new Date().toLocaleString();
-      }
-    } catch (error) {
-      console.error('Error creating backup:', error);
-      this.showNotification('Error creating backup', 'error');
-    }
-  }
+    const result = await window.hotelAPI.createBackup();
+    if (result.success) this.toast('Backup created!', 'success');
+    else this.toast('Backup failed', 'error');
+  },
 
   async exportData(type) {
-    try {
-      const result = await window.hotelAPI.exportData(type);
-      
-      if (result.success) {
-        // Convert to CSV
-        const csv = this.convertToCSV(result.data);
-        const blob = new Blob([csv], { type: 'text/csv' });
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${type}-export-${new Date().toISOString().split('T')[0]}.csv`;
-        a.click();
-        
-        this.showNotification('Data exported successfully!', 'success');
-      }
-    } catch (error) {
-      console.error('Error exporting data:', error);
-      this.showNotification('Error exporting data', 'error');
-    }
-  }
+    const result = await window.hotelAPI.exportData(type);
+    if (!result.success || !result.data.length) { this.toast('No data to export', 'error'); return; }
+    const csv = this.toCSV(result.data);
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `${type}-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click(); URL.revokeObjectURL(url);
+    this.toast(`${type} exported!`, 'success');
+  },
 
-  convertToCSV(data) {
-    if (!data || data.length === 0) return '';
-    
+  toCSV(data) {
+    if (!data.length) return '';
     const headers = Object.keys(data[0]);
-    const csvRows = [headers.join(',')];
-    
-    data.forEach(row => {
-      const values = headers.map(header => {
-        const value = row[header];
-        return typeof value === 'string' ? `"${value}"` : value;
-      });
-      csvRows.push(values.join(','));
-    });
-    
-    return csvRows.join('\n');
-  }
+    const rows = data.map(row => headers.map(h => `"${String(row[h]||'').replace(/"/g,'""')}"`).join(','));
+    return [headers.join(','), ...rows].join('\n');
+  },
 
-  printBill() {
-    window.print();
-  }
+  // ─── TABS ───
+  switchTab(btn, paneId, viewId) {
+    const view = document.getElementById(viewId);
+    view.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    view.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+    document.getElementById(paneId).classList.add('active');
+    // Lazy load content
+    if (paneId === 'upcomingBookings') this.loadUpcomingBookings();
+    if (paneId === 'bookingCalendar') this.loadBookingCalendar();
+    if (paneId === 'todayArrivals') this.loadTodaysArrivals();
+    if (paneId === 'blockedList') this.loadBlockedRooms();
+    if (paneId === 'mmtBookings') this.loadMMTBookingsList();
+    if (paneId === 'invOverview') this.loadInventoryOverview();
+    if (paneId === 'invManage') this.loadInventoryItems();
+    if (paneId === 'invHistory') this.loadInventoryHistory();
+    if (paneId === 'invReorder') this.loadReorderList();
+  },
 
-  clearForm(formId) {
-    document.getElementById(formId).reset();
-    if (formId === 'chargesForm') {
-      document.getElementById('chargesGuestInfo').style.display = 'none';
-      this.currentBooking = null;
-    }
-  }
+  // ─── UTILS ───
+  formatDate(dt) {
+    if (!dt) return '-';
+    return new Date(dt).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' });
+  },
 
-  showNotification(message, type = 'info') {
-    // Simple alert for now - can be enhanced with toast notifications
-    alert(message);
-  }
+  formatMoney(n) {
+    return Math.round(n || 0).toLocaleString('en-IN');
+  },
 
-  formatStatus(status) {
-    const statusMap = {
-      'available': 'Available',
-      'occupied': 'Occupied',
-      'needs_service': 'Needs Service',
-      'under_cleaning': 'Under Cleaning',
-      'blocked': 'Blocked'
-    };
-    return statusMap[status] || status;
-  }
+  formatSource(source) {
+    const map = { 'walk-in':'🚶 Walk-in', 'phone':'📞 Phone', 'MakeMyTrip':'🌐 MMT',
+      'Booking.com':'🌐 Booking.com', 'Goibibo':'🌐 Goibibo', 'Airbnb':'🏠 Airbnb' };
+    return map[source] || source || 'Walk-in';
+  },
 
-  formatDate(dateString) {
-    if (!dateString) return '-';
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-IN');
-  }
+  getCategoryIcon(cat) {
+    const icons = { Toiletries:'🧴', Linen:'🛏️', Minibar:'🥤', Cleaning:'🧹' };
+    return icons[cat] || '📦';
+  },
 
-  formatDateTime(dateString) {
-    if (!dateString) return '-';
-    const date = new Date(dateString);
-    return date.toLocaleString('en-IN');
-  }
+  timeAgo(dt) {
+    const mins = Math.round((Date.now() - new Date(dt)) / 60000);
+    if (mins < 60) return `${mins} min ago`;
+    return `${Math.round(mins/60)} hr ago`;
+  },
 
-  formatTime(dateString) {
-    if (!dateString) return '-';
-    const date = new Date(dateString);
-    return date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+  toast(msg, type = 'info') {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = `toast ${type} show`;
+    setTimeout(() => t.classList.remove('show'), 3500);
   }
+};
 
-  calculateNights(checkin, checkout) {
-    const checkinDate = new Date(checkin);
-    const checkoutDate = new Date(checkout);
-    const diffTime = Math.abs(checkoutDate - checkinDate);
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    return diffDays;
-  }
-}
-
-// Initialize app when DOM is loaded
-document.addEventListener('DOMContentLoaded', () => {
-  window.app = new HotelApp();
-});
+document.addEventListener('DOMContentLoaded', () => app.init());
