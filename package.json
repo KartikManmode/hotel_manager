@@ -6,8 +6,8 @@
   "scripts": {
     "start": "electron .",
     "build": "electron-builder",
-    "build:win": "electron-builder --win",
-    "build:mac": "electron-builder --mac"
+    "build:win": "electron-builder --win --publish never",
+    "build:mac": "electron-builder --mac --publish never"
   },
   "keywords": ["hotel", "management", "electron"],
   "author": "LOTUS LAKE",
@@ -22,6 +22,7 @@
   "build": {
     "appId": "com.lotuslake.hotelmanager",
     "productName": "LOTUS LAKE Hotel Manager",
+    "publish": null,
     "directories": {
       "output": "dist"
     },
@@ -30,7 +31,8 @@
       "!**/*.md",
       "!dist",
       "!*.sh",
-      "!*.txt"
+      "!*.txt",
+      "!files.zip"
     ],
     "win": {
       "target": "portable"

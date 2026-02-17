@@ -29,6 +29,8 @@ jobs:
         run: npm run build:mac
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUBLISH: never
 
       - name: Upload Mac DMG
         uses: actions/upload-artifact@v4
@@ -56,6 +58,9 @@ jobs:
 
       - name: Build Windows portable
         run: npx electron-builder --win portable
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUBLISH: never
 
       - name: Upload Windows EXE
         uses: actions/upload-artifact@v4
