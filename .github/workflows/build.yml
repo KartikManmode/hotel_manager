@@ -1,0 +1,63 @@
+name: Build Mac & Windows Apps
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+    branches: [ master ]
+
+jobs:
+
+  # ─────────────────────────────────────────
+  # BUILD MAC (.dmg)
+  # ─────────────────────────────────────────
+  build-mac:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build Mac app
+        run: npm run build:mac
+
+      - name: Upload Mac installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: LOTUS-LAKE-Mac-Installer
+          path: dist/*.dmg
+          retention-days: 30
+
+  # ─────────────────────────────────────────
+  # BUILD WINDOWS (.exe)
+  # ─────────────────────────────────────────
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build Windows app
+        run: npx electron-builder --win portable
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: LOTUS-LAKE-Windows-Installer
+          path: dist/*.exe
+          retention-days: 30
