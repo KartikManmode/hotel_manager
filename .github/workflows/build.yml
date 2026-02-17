@@ -17,7 +17,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Node.js 18
         uses: actions/setup-node@v4
         with:
           node-version: 18
@@ -25,14 +25,21 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Build Mac app
+      - name: Build Mac DMG
         run: npm run build:mac
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
 
-      - name: Upload Mac installer
+      - name: List dist folder
+        run: ls -la dist/
+
+      - name: Upload Mac DMG
         uses: actions/upload-artifact@v4
         with:
           name: LOTUS-LAKE-Mac-Installer
-          path: dist/*.dmg
+          path: |
+            dist/*.dmg
+            dist/mac*/*.app
           retention-days: 30
 
   # ─────────────────────────────────────────
@@ -44,7 +51,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Node.js 18
         uses: actions/setup-node@v4
         with:
           node-version: 18
@@ -52,10 +59,13 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Build Windows app
+      - name: Build Windows portable
         run: npx electron-builder --win portable
 
-      - name: Upload Windows installer
+      - name: List dist folder
+        run: dir dist
+
+      - name: Upload Windows EXE
         uses: actions/upload-artifact@v4
         with:
           name: LOTUS-LAKE-Windows-Installer
