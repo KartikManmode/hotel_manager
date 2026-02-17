@@ -1,9 +1,27 @@
+# Dependencies
 node_modules/
+
+# Build output - NEVER push this
 dist/
+out/
+
+# Database files - private data
 *.db
 *.db-backup
 backups/
+
+# Mac system files
 .DS_Store
-package-lock.json
+.AppleDouble
+.LSOverride
+
+# Logs
 *.log
-out/
+npm-debug.log*
+
+# Lock file
+package-lock.json
+
+# Temp files
+*.tmp
+*.temp

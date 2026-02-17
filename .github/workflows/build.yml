@@ -30,16 +30,11 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
 
-      - name: List dist folder
-        run: ls -la dist/
-
       - name: Upload Mac DMG
         uses: actions/upload-artifact@v4
         with:
           name: LOTUS-LAKE-Mac-Installer
-          path: |
-            dist/*.dmg
-            dist/mac*/*.app
+          path: dist/*.dmg
           retention-days: 30
 
   # ─────────────────────────────────────────
@@ -61,9 +56,6 @@ jobs:
 
       - name: Build Windows portable
         run: npx electron-builder --win portable
-
-      - name: List dist folder
-        run: dir dist
 
       - name: Upload Windows EXE
         uses: actions/upload-artifact@v4
