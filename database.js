@@ -277,18 +277,35 @@ class HotelDatabase {
   }
 
   getAvailableRoomsForDates(checkin, checkout) {
+    
     try {
-      const result = this.db.exec(`
-        SELECT r.* FROM rooms r
-        WHERE r.status='available'
-        AND r.room_number NOT IN (
-          SELECT b.room_number FROM bookings b
-          WHERE b.status IN ('reserved','active')
-          AND NOT (DATE(b.expected_checkout_date) <= DATE('${checkin}')
-               OR DATE(b.checkin_datetime) >= DATE('${checkout}'))
-        )
-        ORDER BY r.room_number
-      `);
+      const result = this.db.exec(
+      //   `
+      //   SELECT r.* FROM rooms r
+      //   WHERE r.status != 'blocked'
+      //   AND r.room_number NOT IN (
+      //     SELECT b.room_number FROM bookings b
+      //     WHERE b.status IN ('reserved','active')
+      //     AND NOT (DATE(b.expected_checkout_date) <= DATE('${checkin}')
+      //          OR DATE(b.checkin_datetime) >= DATE('${checkout}'))
+      //   )
+      //   ORDER BY r.room_number
+      // `
+      `
+      SELECT r.* FROM rooms r
+WHERE r.status != 'blocked'
+AND r.room_number NOT IN (
+  SELECT b.room_number FROM bookings b
+  WHERE b.status IN ('reserved','active')
+  AND NOT (
+      datetime(b.expected_checkout_date) <= datetime('${checkin}')
+      OR datetime(b.checkin_datetime) >= datetime('${checkout}')
+  )
+)
+ORDER BY r.room_number
+
+      `
+    );
       return this.format(result);
     } catch (error) {
       console.error('getAvailableRoomsForDates error:', error);
@@ -300,6 +317,21 @@ class HotelDatabase {
   createReservation(data) {
     try {
       console.log('Creating reservation:', data);
+
+      const availableRooms = this.getAvailableRoomsForDates(
+  data.checkinDatetime,
+  data.expectedCheckout
+);
+
+const stillAvailable =
+  availableRooms.find(r => r.room_number === data.roomNumber);
+
+if (!stillAvailable) {
+  return {
+    success: false,
+    error: 'Room is no longer available for selected dates'
+  };
+}
       
       // Find or create guest
       let guestId;
@@ -327,7 +359,7 @@ class HotelDatabase {
       const bookingId = this.format(this.db.exec('SELECT last_insert_rowid() as id'))[0].id;
       
       // Update room status
-      this.db.run("UPDATE rooms SET status='reserved' WHERE room_number=?", [data.roomNumber]);
+      // this.db.run("UPDATE rooms SET status='reserved' WHERE room_number=?", [data.roomNumber]);
       
       this.saveDatabase();
       console.log('✅ Reservation created:', bookingId);

@@ -69,19 +69,39 @@ async function loadDashboard() {
 }
 
 // BOOKING FORM
+// async function loadAvailableRooms() {
+//   try {
+//     const rooms = await window.hotelAPI.getAllRooms();
+//     const available = rooms.filter(r => r.status === 'available');
+    
+//     const select = document.getElementById('bkRoom');
+//     select.innerHTML = available.length > 0
+//       ? available.map(r => `<option value="${r.room_number}">Room ${r.room_number}</option>`).join('')
+//       : '<option>No rooms available</option>';
+//   } catch (error) {
+//     console.error('Load rooms error:', error);
+//   }
+// }
 async function loadAvailableRooms() {
   try {
-    const rooms = await window.hotelAPI.getAllRooms();
-    const available = rooms.filter(r => r.status === 'available');
-    
+    const checkin = document.getElementById('bkCheckin').value;
+    const checkout = document.getElementById('bkCheckout').value;
+
+    if (!checkin || !checkout) return;
+
+    const rooms = await window.hotelAPI.getAvailableRoomsForDates(checkin, checkout);
+
     const select = document.getElementById('bkRoom');
-    select.innerHTML = available.length > 0
-      ? available.map(r => `<option value="${r.room_number}">Room ${r.room_number}</option>`).join('')
+
+    select.innerHTML = rooms.length > 0
+      ? rooms.map(r => `<option value="${r.room_number}">Room ${r.room_number}</option>`).join('')
       : '<option>No rooms available</option>';
+
   } catch (error) {
     console.error('Load rooms error:', error);
   }
 }
+
 
 document.getElementById('bookingForm')?.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -314,6 +334,9 @@ document.getElementById('chargesForm')?.addEventListener('submit', async (e) => 
   }
 });
 
+
+
+
 // TOAST
 function showToast(msg, type = 'info') {
   const toast = document.getElementById('toast');
@@ -336,6 +359,13 @@ document.addEventListener('DOMContentLoaded', () => {
   
   if (checkinEl) checkinEl.value = now.toISOString().slice(0, 16);
   if (checkoutEl) checkoutEl.value = tomorrow.toISOString().split('T')[0];
+
+  document.getElementById('bkCheckin')
+    ?.addEventListener('change', loadAvailableRooms);
+
+  document.getElementById('bkCheckout')
+    ?.addEventListener('change', loadAvailableRooms);
+
   
   // Load dashboard
   loadDashboard();
