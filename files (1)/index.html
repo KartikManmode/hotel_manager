@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>LOTUS LAKE Hotel Manager</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app-container">
+  
+  <nav class="top-nav">
+    <div class="nav-logo">🏨 LOTUS LAKE</div>
+    <div class="nav-stats">
+      <div><span id="statOccupied">0</span> Occupied</div>
+      <div><span id="statAvailable">10</span> Available</div>
+    </div>
+  </nav>
+
+  <div class="main-layout">
+    
+    <aside class="sidebar">
+      <button class="menu-btn active" onclick="showView('dashboard')">🏠 Dashboard</button>
+      <button class="menu-btn" onclick="showView('booking')">📅 New Booking</button>
+      <button class="menu-btn" onclick="showView('checkin')">✅ Check-in</button>
+      <button class="menu-btn" onclick="showView('checkout')">🚪 Check-out</button>
+      <button class="menu-btn" onclick="showView('charges')">💰 Add Charges</button>
+    </aside>
+
+    <main class="content">
+      
+      <!-- DASHBOARD -->
+      <div id="dashboardView" class="view active">
+        <h2>Room Status</h2>
+        <div id="roomGrid" class="room-grid">Loading...</div>
+      </div>
+
+      <!-- NEW BOOKING -->
+      <div id="bookingView" class="view">
+        <h2>New Booking</h2>
+        <form id="bookingForm" class="form">
+          <label>Guest Name *</label>
+          <input type="text" id="bkName" required>
+          
+          <label>Contact *</label>
+          <input type="tel" id="bkContact" required>
+          
+          <label>Room *</label>
+          <select id="bkRoom" required></select>
+          
+          <label>Check-in *</label>
+          <input type="datetime-local" id="bkCheckin" required>
+          
+          <label>Check-out *</label>
+          <input type="date" id="bkCheckout" required>
+          
+          <label>Rate (₹/night) *</label>
+          <input type="number" id="bkRate" value="2000" required>
+          
+          <button type="submit" class="btn-primary">Save Booking</button>
+        </form>
+      </div>
+
+      <!-- CHECK-IN -->
+      <div id="checkinView" class="view">
+        <h2>Today's Arrivals</h2>
+        <div id="arrivalsList">Loading...</div>
+      </div>
+
+      <!-- CHECK-OUT -->
+      <div id="checkoutView" class="view">
+        <h2>Check-out</h2>
+        <form class="form">
+          <label>Room</label>
+          <select id="coRoom" onchange="loadCheckoutDetails()"></select>
+          <div id="coDetails" style="display:none">
+            <div id="coBill"></div>
+            <button type="button" class="btn-primary" onclick="processCheckout()">Complete Check-out</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- ADD CHARGES -->
+      <div id="chargesView" class="view">
+        <h2>Add Charges</h2>
+        <form id="chargesForm" class="form">
+          <label>Room *</label>
+          <select id="chRoom" required onchange="loadGuestForCharge()"></select>
+          
+          <div id="chGuest" style="display:none;margin:10px 0;padding:10px;background:#f0f0f0;border-radius:5px"></div>
+          
+          <label>Category *</label>
+          <select id="chCategory" required>
+            <option>Food & Beverage</option>
+            <option>Laundry</option>
+            <option>Extra Bed</option>
+            <option>Minibar</option>
+            <option>Other</option>
+          </select>
+          
+          <label>Amount (₹) *</label>
+          <input type="number" id="chAmount" required min="1">
+          
+          <label>Description</label>
+          <input type="text" id="chDesc">
+          
+          <button type="submit" class="btn-primary">Add Charge</button>
+        </form>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,17 +1,12 @@
 {
-  "name": "lotus-lake-hotel-manager",
-  "version": "1.0.0",
-  "description": "Hotel Management System for LOTUS LAKE",
+  "name": "lotus-lake-hotel",
+  "version": "2.0.0",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "build": "electron-builder",
-    "build:win": "electron-builder --win --publish never",
-    "build:mac": "electron-builder --mac --publish never"
+    "build:mac": "electron-builder --mac",
+    "build:win": "electron-builder --win portable"
   },
-  "keywords": ["hotel", "management", "electron"],
-  "author": "LOTUS LAKE",
-  "license": "MIT",
   "dependencies": {
     "sql.js": "^1.10.3"
   },
@@ -22,24 +17,10 @@
   "build": {
     "appId": "com.lotuslake.hotelmanager",
     "productName": "LOTUS LAKE Hotel Manager",
+    "files": ["**/*"],
+    "directories": {"output": "dist"},
     "publish": null,
-    "directories": {
-      "output": "dist"
-    },
-    "files": [
-      "**/*",
-      "!**/*.md",
-      "!dist",
-      "!*.sh",
-      "!*.txt",
-      "!files.zip"
-    ],
-    "win": {
-      "target": "portable"
-    },
-    "mac": {
-      "target": "dmg",
-      "category": "public.app-category.business"
-    }
+    "mac": {"target": "dmg", "category": "public.app-category.business"},
+    "win": {"target": "portable"}
   }
 }
