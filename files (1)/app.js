@@ -241,7 +241,9 @@ async function processCheckout() {
       roomNumber: parseInt(roomNum),
       checkoutDatetime: new Date().toISOString(),
       paymentStatus: 'paid',
-      paymentMethod: 'cash'
+      paymentMethod: 'cash',
+      paymentNotes: ''
+
     });
     
     if (result.success) {
